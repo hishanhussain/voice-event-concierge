@@ -7,7 +7,9 @@ Checked on: 14 Dec 2026 (Chrome) · Device / OS: Windows 11 Pro, no Arabic speec
 | Browser | Voice name | lang | Local / network |
 | --- | --- | --- | --- |
 | Chrome | (none): 22 voices in 18 languages, 0 Arabic | | |
-| Edge | _(to fill in)_ | | |
+| Edge | Microsoft Zariyah Online (Natural) - Arabic (Saudi Arabia) | ar-SA | network |
+| Edge | Microsoft Fatima Online (Natural) - Arabic (United Arab Emirates) | ar-AE | network |
+| Edge | Microsoft Hamdan Online (Natural) - Arabic (United Arab Emirates) | ar-AE | network |
 
 Chrome on Windows lists Google's online voices (no Arabic among them) plus the Windows voices installed on the machine. It shows an Arabic voice only after the Windows Arabic speech pack is added and Chrome is restarted.
 
@@ -16,6 +18,3 @@ Notes on quality (clear? natural? reads numbers and times well?):
 - _(to fill in)_
 
 Voice to use on the kiosk: _(to fill in)_
-| Edge | Microsoft Zariyah Online (Natural) - Arabic (Saudi Arabia) | ar-SA | network |
-| Edge | Microsoft Fatima Online (Natural) - Arabic (United Arab Emirates) | ar-AE | network |
-| Edge | Microsoft Hamdan Online (Natural) - Arabic (United Arab Emirates) | ar-AE | network |

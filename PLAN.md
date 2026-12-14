@@ -13,8 +13,8 @@
 
 ## Progress
 
-- [ ] M1 Setup
-- [ ] M2 Data and schema
+- [x] M1 Setup
+- [x] M2 Data and schema
 - [ ] M3 Ingestion
 - [ ] M4 Hybrid search and first answer
 - [ ] M5 Answer rules and provider switch
