@@ -1,0 +1,26 @@
+exhibitor_id,name,category,hall,booth,description
+E01,Qamar Analytics,AI & Data,Hall A,A01,AI assistants and answer-testing tools for banks and airlines. Live demo of an LLM test dashboard.
+E02,Falaj Retail Group,Retail Tech,Hall A,A02,Retail group showing the customer chatbot used in its stores and its loyalty app.
+E03,Kiosklab,Retail Tech,Hall A,A03,"Self-service kiosks for airports, malls and events. Try the new 32-inch check-in kiosk."
+E04,Tessera Robotics,Robotics,Hall A,A04,Service robots that greet visitors and deliver orders. Robot demos every hour on the hour.
+E05,Sadeem Cloud,Cloud & Security,Hall A,A05,Cloud hosting for machine learning workloads with cost alerts and GPU credits for startups.
+E06,Brightgate Systems,Cloud & Security,Hall A,A06,Security reviews and audit logging for AI agents and internal tools.
+E07,Raml Mobility,Smart Cities,Hall A,A07,Traffic and parking software for city authorities. Shows a live digital twin of a city district.
+E08,Noor Language Lab,AI & Data,Hall A,A08,Arabic speech recognition and text models. Try the dialect-aware voice assistant.
+E09,Port Meridian Authority,Smart Cities,Hall A,A09,Visitor services for a waterfront district: wayfinding app and digital event permits.
+E10,Marsa Hotels,Hospitality,Hall A,A10,Hotel group showing its guest app and the room-service delivery robot from its pilot.
+E11,Wadi Ventures,Investors,Hall B,B01,Early-stage investor in AI and mobility. Book a 15-minute office-hours slot at the booth.
+E12,Dunebridge Startup Studio,Investors,Hall B,B02,Startup studio that runs the pitch rounds. Ask about the next programme intake.
+E13,Sahel Payments,Fintech,Hall B,B03,Tap-to-pay terminals and QR payments for events and pop-up shops.
+E14,Lumen Displays,Hardware,Hall B,B04,LED walls and touch screens for events. See the 4K LED wall in front of the booth.
+E15,Oasis IoT,Smart Cities,Hall B,B05,"Sensors for crowd counting, air quality and smart lighting."
+E16,Mirage XR,Immersive Tech,Hall B,B06,Mixed-reality headsets and AR wayfinding for venues.
+E17,Atlas Data Labs,AI & Data,Hall B,B07,Data labelling and evaluation services in Arabic and English.
+E18,Zephyr Drones,Robotics,Hall B,B08,Indoor drones for inventory counts in warehouses.
+E19,Nakhla Foods Tech,Hospitality,Hall B,B09,Ordering kiosks and kitchen display systems for restaurants.
+E20,Haven Health AI,AI & Data,Hall B,B10,Appointment-booking assistant for clinics in Arabic and English.
+E21,Parcelpoint,Startups,Startup Alley (Hall B),SA01,Smart lockers for last-mile delivery. Pitch round 1 finalist.
+E22,Ridequeue,Startups,Startup Alley (Hall B),SA02,Queue management app for taxi ranks and ride-hailing pickup points.
+E23,Tamr Labs,Startups,Startup Alley (Hall B),SA03,AI menu translation for restaurants into 12 languages.
+E24,Greenroute,Startups,Startup Alley (Hall B),SA04,Route planning for electric delivery vans that accounts for charging stops.
+E25,Soukbot,Startups,Startup Alley (Hall B),SA05,WhatsApp shopping assistant for small retailers.

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>speechSynthesis voices</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #171717;
+        --muted: #6b7280;
+        --line: #e5e7eb;
+        --accent: #0f766e;
+        --accent-bg: #ecfdf5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0a;
+          --fg: #ededed;
+          --muted: #9ca3af;
+          --line: #27272a;
+          --accent: #5eead4;
+          --accent-bg: #042f2e;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+      }
+      main { max-width: 900px; margin: 0 auto; }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      .meta { color: var(--muted); margin: 0 0 16px; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 24px; }
+      .controls input[type="text"] { flex: 1 1 260px; padding: 6px 8px; font: inherit; }
+      section { margin-bottom: 20px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+      section.arabic { border-color: var(--accent); }
+      section h2 { margin: 0; padding: 8px 12px; font-size: 16px; background: var(--line); }
+      section.arabic h2 { background: var(--accent-bg); color: var(--accent); }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: start; padding: 6px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+      th { font-weight: 600; color: var(--muted); font-size: 13px; }
+      td.name { overflow-wrap: anywhere; }
+      button { font: inherit; padding: 4px 10px; cursor: pointer; }
+      .empty { padding: 16px; color: var(--muted); }
+      #copy-out { width: 100%; min-height: 120px; font: 13px/1.4 ui-monospace, monospace; margin-top: 8px; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>speechSynthesis voices</h1>
+      <p class="meta" id="summary">Loading voices…</p>
+
+      <div class="controls">
+        <label><input type="checkbox" id="arabic-only" /> Arabic only</label>
+        <input type="text" id="sample-en" value="Welcome to the Dunebridge Tech Summit." aria-label="English sample text" />
+        <input type="text" id="sample-ar" dir="rtl" lang="ar" value="مرحباً بكم في قمة ديونبريدج للتقنية." aria-label="Arabic sample text" />
+        <button id="copy">Copy Arabic voices as Markdown</button>
+      </div>
+
+      <div id="groups"></div>
+      <textarea id="copy-out" hidden readonly></textarea>
+    </main>
+
+    <script>
+      "use strict";
+
+      const groupsEl = document.getElementById("groups");
+      const summaryEl = document.getElementById("summary");
+      const arabicOnlyEl = document.getElementById("arabic-only");
+      const copyOut = document.getElementById("copy-out");
+
+      function isArabic(voice) {
+        return voice.lang.toLowerCase().startsWith("ar");
+      }
+
+      function browserName() {
+        const ua = navigator.userAgent;
+        if (ua.includes("Edg/")) return "Edge";
+        if (ua.includes("Chrome/")) return "Chrome";
+        if (ua.includes("Firefox/")) return "Firefox";
+        if (ua.includes("Safari/")) return "Safari";
+        return "Unknown browser";
+      }
+
+      function speak(voice) {
+        speechSynthesis.cancel();
+        const text = isArabic(voice)
+          ? document.getElementById("sample-ar").value
+          : document.getElementById("sample-en").value;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        speechSynthesis.speak(utterance);
+      }
+
+      function cell(text, className) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        if (className) td.className = className;
+        return td;
+      }
+
+      function render() {
+        const voices = speechSynthesis.getVoices();
+        const arabic = voices.filter(isArabic);
+        summaryEl.textContent =
+          `${browserName()} · ${voices.length} voices in ${new Set(voices.map((v) => v.lang)).size} languages · ` +
+          `${arabic.length} Arabic voice${arabic.length === 1 ? "" : "s"}`;
+
+        const shown = arabicOnlyEl.checked ? arabic : voices;
+        const byLang = new Map();
+        for (const voice of shown) {
+          const key = voice.lang || "(no lang)";
+          if (!byLang.has(key)) byLang.set(key, []);
+          byLang.get(key).push(voice);
+        }
+
+        // Arabic groups first, then the rest alphabetically.
+        const langs = [...byLang.keys()].sort((a, b) => {
+          const aAr = a.toLowerCase().startsWith("ar");
+          const bAr = b.toLowerCase().startsWith("ar");
+          if (aAr !== bAr) return aAr ? -1 : 1;
+          return a.localeCompare(b);
+        });
+
+        groupsEl.replaceChildren();
+        if (langs.length === 0) {
+          const p = document.createElement("p");
+          p.className = "empty";
+          p.textContent = arabicOnlyEl.checked
+            ? "No Arabic voices in this browser."
+            : "No voices reported yet. Some browsers load them a moment after the page opens.";
+          groupsEl.append(p);
+          return;
+        }
+
+        for (const lang of langs) {
+          const section = document.createElement("section");
+          if (lang.toLowerCase().startsWith("ar")) section.className = "arabic";
+          const h2 = document.createElement("h2");
+          h2.textContent = `${lang} (${byLang.get(lang).length})`;
+          const table = document.createElement("table");
+          const head = document.createElement("tr");
+          for (const label of ["Name", "Local / network", "Default", ""]) {
+            const th = document.createElement("th");
+            th.textContent = label;
+            head.append(th);
+          }
+          table.append(head);
+          for (const voice of byLang.get(lang)) {
+            const tr = document.createElement("tr");
+            tr.append(
+              cell(voice.name, "name"),
+              cell(voice.localService ? "local" : "network"),
+              cell(voice.default ? "yes" : ""),
+            );
+            const td = document.createElement("td");
+            const button = document.createElement("button");
+            button.textContent = "Play";
+            button.addEventListener("click", () => speak(voice));
+            td.append(button);
+            tr.append(td);
+            table.append(tr);
+          }
+          section.append(h2, table);
+          groupsEl.append(section);
+        }
+      }
+
+      document.getElementById("copy").addEventListener("click", async () => {
+        const arabic = speechSynthesis.getVoices().filter(isArabic);
+        const rows = arabic.map(
+          (v) => `| ${browserName()} | ${v.name} | ${v.lang} | ${v.localService ? "local" : "network"} |`,
+        );
+        const md = rows.length ? rows.join("\n") : `| ${browserName()} | (none) | | |`;
+        copyOut.hidden = false;
+        copyOut.value = md;
+        copyOut.select();
+        try {
+          await navigator.clipboard.writeText(md);
+        } catch {
+          // Clipboard can be blocked on file:// pages; the text is selected in the box instead.
+        }
+      });
+
+      arabicOnlyEl.addEventListener("change", render);
+
+      if (!("speechSynthesis" in window)) {
+        summaryEl.textContent = "This browser has no speechSynthesis support.";
+      } else {
+        render();
+        speechSynthesis.addEventListener("voiceschanged", render);
+      }
+    </script>
+  </body>
+</html>
