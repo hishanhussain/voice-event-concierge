@@ -132,7 +132,8 @@
           const p = document.createElement("p");
           p.className = "empty";
           p.textContent = arabicOnlyEl.checked
-            ? "No Arabic voices in this browser."
+            ? "No Arabic voices in this browser. On Windows, try Edge (it lists Microsoft online voices), " +
+              "or add Arabic under Settings > Time & language > Speech > Manage voices, then restart the browser."
             : "No voices reported yet. Some browsers load them a moment after the page opens.";
           groupsEl.append(p);
           return;
