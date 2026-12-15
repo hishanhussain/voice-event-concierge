@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { retryOnNetworkError } from "@/lib/net";
 import { getSupabase } from "@/lib/supabase";
 
 /** How many passages go to the LLM (CLAUDE.md). */
@@ -56,6 +57,20 @@ export class SearchError extends Error {
   }
 }
 
+type PostgrestErrorLike = { message: string; details?: string; code?: string };
+
+/** supabase-js turns a thrown fetch into an error with an empty code and this message. */
+function isFetchFailure(error: PostgrestErrorLike): boolean {
+  return /^(TypeError|FetchError): fetch failed/.test(error.message);
+}
+
+class SearchNetworkError extends Error {
+  constructor(readonly postgrestError: PostgrestErrorLike) {
+    super(postgrestError.message);
+    this.name = "SearchNetworkError";
+  }
+}
+
 /**
  * Runs the hybrid_search SQL function (vector top 20 + full-text top 20,
  * merged with RRF) and returns the top passages, numbered from 1.
@@ -66,13 +81,31 @@ export async function searchPassages(
   options: { count?: number; client?: SupabaseClient } = {},
 ): Promise<Passage[]> {
   const client = options.client ?? getSupabase();
-  const { data, error } = await client.rpc("hybrid_search", {
-    query_embedding: queryEmbedding,
-    query_text: queryText,
-    match_count: options.count ?? PASSAGE_COUNT,
-  });
+  const call = async () => {
+    const result = await client.rpc("hybrid_search", {
+      query_embedding: queryEmbedding,
+      query_text: queryText,
+      match_count: options.count ?? PASSAGE_COUNT,
+    });
+    // supabase-js does not throw when fetch fails: it returns an error whose
+    // message is "TypeError: fetch failed" (details hold the cause). Throw it
+    // so a network blip gets one retry; a real SQL error does not.
+    if (result.error && isFetchFailure(result.error)) throw new SearchNetworkError(result.error);
+    return result;
+  };
+  let data: unknown;
+  let error: { message: string; details?: string } | null;
+  try {
+    ({ data, error } = await retryOnNetworkError(call, {
+      isRetryable: (err) => err instanceof SearchNetworkError,
+    }));
+  } catch (err) {
+    if (!(err instanceof SearchNetworkError)) throw err;
+    error = err.postgrestError;
+  }
   if (error) {
-    throw new SearchError(`hybrid_search failed: ${error.message}`, { cause: error });
+    const detail = error.details ? ` (${error.details.split("\n")[0].slice(0, 200)})` : "";
+    throw new SearchError(`hybrid_search failed: ${error.message}${detail}`, { cause: error });
   }
   const rows = z.array(rowSchema).safeParse(data ?? []);
   if (!rows.success) {
