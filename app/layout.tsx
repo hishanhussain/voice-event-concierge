@@ -28,8 +28,9 @@ export const metadata: Metadata = {
   description: "Voice concierge kiosk for the Dunebridge Tech Summit 2027.",
 };
 
-// The page shell is English and left-to-right. Arabic blocks set lang="ar" and
-// dir="rtl" themselves; mixed messages will use dir="auto" (see CLAUDE.md).
+// The server renders English, left-to-right. The kiosk switches <html lang dir>
+// when the visitor picks Arabic, and each message sets its own lang and dir
+// from its text (see components/Kiosk.tsx and AnswerView.tsx).
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html

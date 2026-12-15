@@ -19,6 +19,15 @@
   }
 }
 
+/*
+ * One rem grows with the screen, so the same layout reads well on a 1366x768
+ * laptop (16px) and a 1080x1920 portrait kiosk (about 22px). Never below
+ * 16px, so h-14 / min-h-14 touch targets are always at least 56px.
+ */
+html {
+  font-size: clamp(16px, 0.55vw + 0.85vh, 26px);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
