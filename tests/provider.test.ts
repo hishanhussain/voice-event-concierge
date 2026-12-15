@@ -1,13 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
-import { AnthropicProvider, toAnthropicMessages, type AnthropicMessagesClient } from "@/lib/llm/anthropic";
-import { GroqProvider, type GroqChatClient } from "@/lib/llm/groq";
+import {
+  AnthropicProvider,
+  toAnthropicMessages,
+  toAnthropicTools,
+  type AnthropicMessagesClient,
+} from "@/lib/llm/anthropic";
+import { GroqProvider, toGroqMessages, toGroqTools, type GroqChatClient } from "@/lib/llm/groq";
 import { createLlmProvider, FallbackLlmProvider } from "@/lib/llm/provider";
 import {
   classifyHttpError,
   LlmError,
   MAX_OUTPUT_TOKENS,
+  parseToolArguments,
   type LlmEvent,
+  type LlmMessage,
   type LlmProvider,
+  type ToolSpec,
 } from "@/lib/llm/types";
 
 async function collect(events: AsyncIterable<LlmEvent>): Promise<LlmEvent[]> {
@@ -367,5 +375,187 @@ describe("FallbackLlmProvider", () => {
       { type: "final", inputTokens: 1, outputTokens: 1 },
     ]);
     expect(fallback.calls).toBe(0);
+  });
+});
+
+describe("tools in both provider formats", () => {
+  const tools: ToolSpec[] = [
+    {
+      name: "find_exhibitor",
+      description: "Look up exhibitors.",
+      parameters: { type: "object", properties: { name: { type: "string" } } },
+    },
+  ];
+  /** One full tool round in the neutral format. */
+  const conversation: LlmMessage[] = [
+    { role: "user", content: "Where is Lumen Displays?" },
+    {
+      role: "assistant",
+      content: "",
+      toolCalls: [
+        { id: "call_1", name: "find_exhibitor", input: { name: "Lumen" } },
+        { id: "call_2", name: "find_exhibitor", input: { booth: "B04" } },
+      ],
+    },
+    { role: "tool", toolCallId: "call_1", name: "find_exhibitor", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+    { role: "tool", toolCallId: "call_2", name: "find_exhibitor", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+  ];
+
+  it("Groq: function tools, assistant tool_calls with JSON arguments, tool messages", () => {
+    expect(toGroqTools(tools)).toEqual([
+      {
+        type: "function",
+        function: {
+          name: "find_exhibitor",
+          description: "Look up exhibitors.",
+          parameters: { type: "object", properties: { name: { type: "string" } } },
+        },
+      },
+    ]);
+    expect(toGroqMessages("sys", conversation)).toEqual([
+      { role: "system", content: "sys" },
+      { role: "user", content: "Where is Lumen Displays?" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: "call_1", type: "function", function: { name: "find_exhibitor", arguments: '{"name":"Lumen"}' } },
+          { id: "call_2", type: "function", function: { name: "find_exhibitor", arguments: '{"booth":"B04"}' } },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_1", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+      { role: "tool", tool_call_id: "call_2", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+    ]);
+  });
+
+  it("Anthropic: input_schema tools, tool_use blocks, results grouped in one user turn", () => {
+    expect(toAnthropicTools(tools)).toEqual([
+      {
+        name: "find_exhibitor",
+        description: "Look up exhibitors.",
+        input_schema: { type: "object", properties: { name: { type: "string" } } },
+      },
+    ]);
+    expect(toAnthropicMessages(conversation)).toEqual([
+      { role: "user", content: "Where is Lumen Displays?" },
+      {
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: "call_1", name: "find_exhibitor", input: { name: "Lumen" } },
+          { type: "tool_use", id: "call_2", name: "find_exhibitor", input: { booth: "B04" } },
+        ],
+      },
+      {
+        role: "user",
+        content: [
+          { type: "tool_result", tool_use_id: "call_1", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+          { type: "tool_result", tool_use_id: "call_2", content: "[3] (exhibitors.csv, E14)\nLumen Displays" },
+        ],
+      },
+    ]);
+  });
+
+  it("Anthropic keeps text written before a tool call as a text block", () => {
+    const [, assistant] = toAnthropicMessages([
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Let me check.", toolCalls: [{ id: "t1", name: "find_sessions", input: {} }] },
+    ]);
+    expect(assistant?.content).toEqual([
+      { type: "text", text: "Let me check." },
+      { type: "tool_use", id: "t1", name: "find_sessions", input: {} },
+    ]);
+  });
+
+  it("Groq streams tool calls in pieces and gives one tool_calls event before final", async () => {
+    const create = vi.fn(async () =>
+      fromArray([
+        { choices: [{ delta: { role: "assistant", tool_calls: [{ index: 0, id: "fc_1", type: "function", function: { name: "find_sessions", arguments: "" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '{"day":1,' } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"after":"14:00"}' } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 1, id: "fc_2", function: { name: "get_directions", arguments: '{"to":"Room 1"}' } }] } }] },
+        { choices: [{ delta: {} }], x_groq: { usage: { prompt_tokens: 900, completion_tokens: 25 } } },
+      ]),
+    );
+    const groq = new GroqProvider({
+      apiKey: "k",
+      model: "openai/gpt-oss-120b",
+      client: { chat: { completions: { create } } } as unknown as GroqChatClient,
+    });
+
+    const events = await collect(groq.stream({ ...request, tools, toolChoice: "auto" }));
+
+    expect(events).toEqual([
+      {
+        type: "tool_calls",
+        calls: [
+          { id: "fc_1", name: "find_sessions", input: { day: 1, after: "14:00" } },
+          { id: "fc_2", name: "get_directions", input: { to: "Room 1" } },
+        ],
+      },
+      { type: "final", inputTokens: 900, outputTokens: 25 },
+    ]);
+    const [params] = create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params.tool_choice).toBe("auto");
+    expect(params.tools).toEqual(toGroqTools(tools));
+  });
+
+  it("Groq sends tool_choice none on the forced final round", async () => {
+    const create = vi.fn(async () => fromArray([{ choices: [{ delta: { content: "Hall B [3]." } }] }]));
+    const groq = new GroqProvider({
+      apiKey: "k",
+      model: "m",
+      client: { chat: { completions: { create } } } as unknown as GroqChatClient,
+    });
+    await collect(groq.stream({ ...request, tools, toolChoice: "none" }));
+    const [params] = create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params.tool_choice).toBe("none");
+  });
+
+  it("Groq sends no tools key when there are no tools", async () => {
+    const create = vi.fn(async () => fromArray([{ choices: [{ delta: { content: "Hi" } }] }]));
+    const groq = new GroqProvider({
+      apiKey: "k",
+      model: "m",
+      client: { chat: { completions: { create } } } as unknown as GroqChatClient,
+    });
+    await collect(groq.stream(request));
+    const [params] = create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params).not.toHaveProperty("tools");
+    expect(params).not.toHaveProperty("tool_choice");
+  });
+
+  it("Anthropic streams tool_use input JSON and gives one tool_calls event before final", async () => {
+    const create = vi.fn(async () =>
+      fromArray([
+        { type: "message_start", message: { usage: { input_tokens: 800, output_tokens: 1 } } },
+        { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "toolu_1", name: "find_exhibitor", input: {} } },
+        { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"name":' } },
+        { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '"Lumen"}' } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 20 } },
+        { type: "message_stop" },
+      ]),
+    );
+    const claude = new AnthropicProvider({
+      apiKey: "k",
+      model: "claude-haiku-5-5",
+      client: { messages: { create } } as unknown as AnthropicMessagesClient,
+    });
+
+    const events = await collect(claude.stream({ ...request, tools, toolChoice: "auto" }));
+
+    expect(events).toEqual([
+      { type: "tool_calls", calls: [{ id: "toolu_1", name: "find_exhibitor", input: { name: "Lumen" } }] },
+      { type: "final", inputTokens: 800, outputTokens: 20 },
+    ]);
+    const [params] = create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params.tool_choice).toEqual({ type: "auto" });
+    expect(params.tools).toEqual(toAnthropicTools(tools));
+  });
+
+  it("parseToolArguments: empty is {}, bad JSON is passed on as text for zod to reject", () => {
+    expect(parseToolArguments("")).toEqual({});
+    expect(parseToolArguments('{"to":"Room 1"}')).toEqual({ to: "Room 1" });
+    expect(parseToolArguments("{to: Room 1")).toBe("{to: Room 1");
   });
 });

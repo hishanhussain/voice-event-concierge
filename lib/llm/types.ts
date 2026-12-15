@@ -1,7 +1,7 @@
 /**
  * The one stream format every LLM provider is turned into, so the chat route
- * never sees provider-specific events: zero or more `text` deltas, then exactly
- * one `final` event with the token counts. Errors are thrown as LlmError.
+ * never sees provider-specific events: zero or more `text` deltas, then at most
+ * one `tool_calls` event, then exactly one `final` event with the token counts. Errors are thrown as LlmError.
  */
 
 export type LlmProviderName = "groq" | "anthropic";
@@ -9,12 +9,36 @@ export type LlmProviderName = "groq" | "anthropic";
 /** Spoken answers are short; CLAUDE.md caps every answer at 400 output tokens. */
 export const MAX_OUTPUT_TOKENS = 400;
 
+/** A plain turn, as the kiosk sends history. */
 export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+/** One tool call the model asked for. `input` is the parsed JSON arguments (unvalidated). */
+export type ToolCall = { id: string; name: string; input: unknown };
+
+/**
+ * The provider-neutral conversation. Each provider file converts it:
+ * - an assistant turn with `toolCalls` becomes Groq `tool_calls` or Anthropic `tool_use` blocks;
+ * - a `tool` turn becomes a Groq `tool` message or an Anthropic `tool_result` block.
+ */
+export type LlmMessage =
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string; toolCalls?: ToolCall[] }
+  | { role: "tool"; toolCallId: string; name: string; content: string };
+
+/** A tool as both providers need it: a name, a description and a JSON Schema for its input. */
+export type ToolSpec = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+};
 
 export type LlmRequest = {
   system: string;
-  /** Earlier turns, then the current user turn last. */
-  messages: ChatTurn[];
+  /** Earlier turns, then the current user turn, then any tool rounds. */
+  messages: LlmMessage[];
+  tools?: ToolSpec[];
+  /** "none" sends the tools (so earlier tool turns stay valid) but forbids new calls. */
+  toolChoice?: "auto" | "none";
   signal?: AbortSignal;
 };
 
@@ -37,7 +61,9 @@ export type LlmFallbackEvent = {
   reason: LlmErrorKind;
   message: string;
 };
-export type LlmEvent = LlmTextEvent | LlmFinalEvent | LlmFallbackEvent;
+/** The model asked for these tools; sent once, just before `final`. */
+export type LlmToolCallsEvent = { type: "tool_calls"; calls: ToolCall[] };
+export type LlmEvent = LlmTextEvent | LlmFinalEvent | LlmFallbackEvent | LlmToolCallsEvent;
 
 export interface LlmProvider {
   readonly name: LlmProviderName;
@@ -97,4 +123,18 @@ export function toLlmError(provider: LlmProviderName, err: unknown): LlmError {
     status,
     cause: err,
   });
+}
+
+/**
+ * Tool arguments arrive as a JSON string. Empty means no arguments. Text that
+ * is not JSON is passed on as is, so the tool's zod check rejects it and the
+ * model is told what was wrong.
+ */
+export function parseToolArguments(json: string): unknown {
+  if (json.trim() === "") return {};
+  try {
+    return JSON.parse(json) as unknown;
+  } catch {
+    return json;
+  }
 }
