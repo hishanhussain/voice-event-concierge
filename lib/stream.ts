@@ -21,8 +21,9 @@ export const sourcePassageSchema = z.object({
   file: z.string(),
   ref: z.string(),
   content: z.string(),
-  score: z.number(),
-  similarity: z.number(),
+  /** Search passages have both; tool results (lib/tools) have neither. */
+  score: z.number().nullable(),
+  similarity: z.number().nullable(),
 });
 export type SourcePassage = z.infer<typeof sourcePassageSchema>;
 
@@ -46,6 +47,7 @@ const eventSchemas = {
     tokens: z.object({ input: nullableNumber, output: nullableNumber }),
     provider: z.string().nullable(),
     model: z.string().nullable(),
+    tool_calls: z.array(z.string()).default([]),
   }),
   error: z.object({ code: z.string(), message: z.string() }),
 };
@@ -162,10 +164,12 @@ const CITE = /\[([0-9٠-٩]{1,2}(?:\s*[,،]\s*[0-9٠-٩]{1,2})*)\]/g;
 const PARTIAL_CITE = /\[[0-9٠-٩,،\s]{0,8}$/;
 
 const D = "[0-9٠-٩]";
-const TIME = `${D}{1,2}:${D}{2}`;
+/** 09:30, 9:30, also "03:30 PM", "3:30pm" and the Arabic "03:30 م" / "09:00 ص". */
+const TIME = `${D}{1,2}:${D}{2}(?:\\s?(?:[AaPp]\\.?[Mm]|[صم])(?![\\p{L}\\p{N}]))?`;
 /**
  * Runs that must read left to right in any paragraph direction:
- * - times and time ranges: 13:30, 9:45, 12:30-13:30, 12:30 – 13:30
+ * - times and time ranges: 13:30, 9:45, 12:30-13:30, 12:30 – 13:30, with an
+ *   optional AM/PM (or Arabic ص/م) kept in the same run: 03:30 PM, 01:30 م
  * - booth, session, speaker and car-park codes: B04, A01, D1-09, S11, P1
  * Plain numbers and words are left to the browser's bidi algorithm.
  */

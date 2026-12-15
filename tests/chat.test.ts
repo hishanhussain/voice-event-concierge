@@ -3,6 +3,7 @@ import { EmbedError } from "@/lib/embed/types";
 import { BUSY_ANSWER, HELP_DESK_ANSWER } from "@/lib/llm/prompts";
 import { LlmError, type LlmEvent, type LlmProvider, type LlmRequest } from "@/lib/llm/types";
 import { MIN_TOP_SIMILARITY } from "@/lib/search";
+import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS } from "@/lib/tools";
 
 // Embeddings, the LLM and Supabase are mocked; lib/search.ts and lib/log.ts run
 // for real against the fake Supabase client.
@@ -16,7 +17,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/embed/provider", () => ({ embedQuery: mocks.embedQuery }));
 vi.mock("@/lib/llm/provider", () => ({ getLlmProvider: () => mocks.llm }));
 vi.mock("@/lib/supabase", () => ({
-  getSupabase: () => ({ rpc: mocks.rpc, from: () => ({ insert: mocks.insert }) }),
+  getSupabase: () => ({
+    rpc: mocks.rpc,
+    // request_log gets insert; tools reading a table get a query builder that fails loudly.
+    from: (table: string) =>
+      table === "request_log"
+        ? { insert: mocks.insert }
+        : {
+            select: () => {
+              throw new Error(`unexpected read of ${table} in this test`);
+            },
+          },
+  }),
 }));
 
 const { POST } = await import("@/app/api/chat/route");
@@ -324,6 +336,17 @@ describe("POST /api/chat", () => {
     });
   });
 
+  it.each([
+    ["Where is lunch on day 1?", "en", '"03:30 PM"'],
+    ["أين الغداء في اليوم الأول؟", "ar", '"03:30 م"'],
+  ] as const)("tells the model to write times as 12-hour HH:MM, never in words (%s)", async (question, _lang, example) => {
+    await ask({ question });
+    const system = (mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system ?? "";
+    expect(system).toContain(example);
+    expect(system).toMatch(/Never write a time\s+in words/);
+    expect(system).not.toMatch(/Spell times/);
+  });
+
   it("follows the question's language, not the UI toggle", async () => {
     await ask({ question: "Where is lunch on day 1?", lang: "ar" });
     expect((mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system).toMatch(/Answer in English/);
@@ -352,5 +375,158 @@ describe("POST /api/chat", () => {
     expect(await res.json()).toEqual({ error: expect.any(String) as unknown });
     expect(mocks.embedQuery).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/chat tool loop", () => {
+  /** A fake LLM that plays one scripted round per call (the last round repeats). */
+  function scriptedLlm(rounds: (LlmEvent[] | Error)[]): LlmProvider & { calls: LlmRequest[] } {
+    const calls: LlmRequest[] = [];
+    return {
+      name: "groq",
+      model: "openai/gpt-oss-120b",
+      calls,
+      async *stream(request) {
+        // Copy: the route keeps appending to the same messages array.
+        calls.push({ ...request, messages: [...request.messages] });
+        const round = rounds[Math.min(calls.length - 1, rounds.length - 1)];
+        if (round instanceof Error) throw round;
+        for (const e of round ?? []) yield e;
+      },
+    };
+  }
+  const toolRound = (...calls: { name: string; input: unknown }[]): LlmEvent[] => [
+    { type: "tool_calls", calls: calls.map((c, i) => ({ id: `call_${i}`, ...c })) },
+    { type: "final", inputTokens: 1000, outputTokens: 20 },
+  ];
+  const answerRound = (text: string): LlmEvent[] => [
+    { type: "text", text },
+    { type: "final", inputTokens: 1200, outputTokens: 15 },
+  ];
+
+  it("runs a tool, numbers its result after the passages and lets the answer cite it", async () => {
+    const llm = scriptedLlm([
+      toolRound({ name: "find_exhibitor", input: { name: "Lumen Displays" } }),
+      answerRound("Lumen Displays is at booth B04 in Hall B [3]."),
+    ]);
+    mocks.llm = llm;
+
+    const events = await ask({ question: "Where is Lumen Displays?" });
+
+    expect(events.map((e) => e.event)).toEqual(["sources", "sources", "text", "done"]);
+    const second = events[1]?.data.passages as Record<string, unknown>[];
+    expect(second).toHaveLength(3);
+    expect(second[2]).toMatchObject({ n: 3, file: "exhibitors.csv", ref: "E14", score: null, similarity: null });
+    expect(second[2]?.content).toContain("Lumen Displays (Hardware) is at booth B04 in Hall B.");
+
+    expect(llm.calls).toHaveLength(2);
+    expect(llm.calls[0]?.tools?.map((t) => t.name)).toEqual(["find_sessions", "find_exhibitor", "get_directions"]);
+    expect(llm.calls[0]?.toolChoice).toBe("auto");
+    const [assistant, tool] = llm.calls[1]?.messages.slice(-2) ?? [];
+    expect(assistant).toMatchObject({ role: "assistant", toolCalls: [{ id: "call_0", name: "find_exhibitor" }] });
+    expect(tool).toMatchObject({ role: "tool", toolCallId: "call_0", name: "find_exhibitor" });
+    expect(tool?.content).toContain("[3] (exhibitors.csv, E14)");
+
+    expect(events[3]?.data).toMatchObject({
+      answer_kind: "llm",
+      tool_calls: ["find_exhibitor"],
+      tokens: { input: 2200, output: 35 },
+    });
+    expect(loggedRow()).toMatchObject({ tool_calls: ["find_exhibitor"], input_tokens: 2200, output_tokens: 35 });
+  });
+
+  it("logs an empty tool_calls list when no tool was used", async () => {
+    await ask({ question: "Where is lunch on day 1?" });
+    expect(loggedRow().tool_calls).toEqual([]);
+  });
+
+  it("gives a tool result that is already a search passage the same number, with no new sources event", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [{ id: 50, source_file: "exhibitors.csv", source_ref: "E14", content: "Lumen Displays, booth B04", score: 0.03, similarity: 0.6 }],
+      error: null,
+    });
+    const llm = scriptedLlm([toolRound({ name: "find_exhibitor", input: { booth: "B04" } }), answerRound("Booth B04 [1].")]);
+    mocks.llm = llm;
+
+    const events = await ask({ question: "Where is Lumen Displays?" });
+
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(llm.calls[1]?.messages.at(-1)?.content).toContain("[1] (exhibitors.csv, E14)");
+  });
+
+  it(`stops after ${MAX_TOOL_ROUNDS} tool rounds and forces a final answer with tool_choice none`, async () => {
+    const llm = scriptedLlm([
+      toolRound({ name: "find_exhibitor", input: { name: "Lumen" } }),
+      toolRound({ name: "find_exhibitor", input: { name: "Kiosklab" } }),
+      toolRound({ name: "find_exhibitor", input: { name: "Soukbot" } }),
+      // A model that ignores tool_choice none and asks again: the call is not run.
+      toolRound({ name: "find_exhibitor", input: { name: "Parcelpoint" } }),
+    ]);
+    mocks.llm = llm;
+
+    const events = await ask({ question: "Where are all the booths?" });
+
+    expect(llm.calls).toHaveLength(MAX_TOOL_ROUNDS + 1);
+    expect(llm.calls.map((c) => c.toolChoice)).toEqual(["auto", "auto", "auto", "none"]);
+    expect(loggedRow().tool_calls).toEqual(["find_exhibitor", "find_exhibitor", "find_exhibitor"]);
+    // It said nothing at all, so the visitor still hears something.
+    expect(events.filter((e) => e.event === "text").map((e) => e.data.text)).toEqual([HELP_DESK_ANSWER.en]);
+    expect(events.at(-1)?.event).toBe("done");
+  });
+
+  it("answers without tools after a Groq tool_use_failed error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const llm = scriptedLlm([
+      new LlmError("groq", "other", '400 {"error":{"code":"tool_use_failed","message":"Failed to call a function"}}', { status: 400 }),
+      answerRound("Lunch is in the Food Court [1]."),
+    ]);
+    mocks.llm = llm;
+
+    const events = await ask({ question: "Where is lunch on day 1?" });
+
+    expect(llm.calls.map((c) => c.toolChoice)).toEqual(["auto", "none"]);
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(events.at(-1)?.data.answer_kind).toBe("llm");
+    vi.restoreAllMocks();
+  });
+
+  it("sends a bad tool input back to the model as an error, and the answer goes on", async () => {
+    const llm = scriptedLlm([
+      toolRound({ name: "find_sessions", input: { after: "afternoon" } }),
+      answerRound("Lunch is in the Food Court [1]."),
+    ]);
+    mocks.llm = llm;
+
+    const events = await ask({ question: "What is on in the afternoon?" });
+
+    expect(llm.calls[1]?.messages.at(-1)?.content).toMatch(/^Error: Invalid input: after/);
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(loggedRow().tool_calls).toEqual(["find_sessions"]);
+  });
+
+  it(`runs at most ${MAX_CALLS_PER_ROUND} calls in one round and answers the rest with an error`, async () => {
+    const many = Array.from({ length: MAX_CALLS_PER_ROUND + 1 }, () => ({ name: "find_exhibitor", input: { booth: "A01" } }));
+    const llm = scriptedLlm([toolRound(...many), answerRound("Booth A01 [3].")]);
+    mocks.llm = llm;
+
+    await ask({ question: "Who is at booth A01?" });
+
+    const toolTurns = llm.calls[1]?.messages.filter((m) => m.role === "tool") ?? [];
+    expect(toolTurns).toHaveLength(MAX_CALLS_PER_ROUND + 1);
+    expect(toolTurns.at(-1)?.content).toMatch(/At most 4 tool calls per turn/);
+  });
+
+  it("still gives 'busy' when the rate limit hits on a later round", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.llm = scriptedLlm([
+      toolRound({ name: "find_exhibitor", input: { name: "Lumen" } }),
+      new LlmError("groq", "rate_limit", "Rate limit reached on requests per minute (RPM)", { status: 429 }),
+    ]);
+
+    const events = await ask({ question: "Where is Lumen Displays?" });
+
+    expect(events.filter((e) => e.event === "text").map((e) => e.data.text)).toEqual([BUSY_ANSWER.en]);
+    expect(loggedRow()).toMatchObject({ answer_kind: "busy", tool_calls: ["find_exhibitor"] });
+    vi.restoreAllMocks();
   });
 });
