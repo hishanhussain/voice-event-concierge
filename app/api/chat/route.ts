@@ -1,0 +1,202 @@
+import "server-only";
+import { z } from "zod";
+import { embedQuery } from "@/lib/embed/provider";
+import { EmbedError } from "@/lib/embed/types";
+import { detectLang } from "@/lib/lang";
+import { buildSystemPrompt, buildUserMessage } from "@/lib/llm/prompts";
+import { getLlmProvider } from "@/lib/llm/provider";
+import { LlmError, type LlmProvider } from "@/lib/llm/types";
+import { writeRequestLog, type RequestLogRow } from "@/lib/log";
+import { searchPassages, type Passage } from "@/lib/search";
+
+/**
+ * POST /api/chat  { question, lang?, history? }
+ *
+ * Answers with a server-sent event stream:
+ *   event: sources  { passages: [{ n, file, ref, content, score }] }   (always first)
+ *   event: text     { text }                                           (zero or more)
+ *   event: done     { timings, tokens, provider, model }               (on success)
+ *   event: error    { code, message }                                  (on failure, last)
+ *
+ * A bad body gets a JSON { error } with status 400 before any stream starts.
+ * One request_log row is written per request, success or failure.
+ */
+
+const MAX_BODY_BYTES = 32_000;
+
+const bodySchema = z.object({
+  question: z.string().trim().min(1, "question is empty").max(500, "question is over 500 characters"),
+  // The UI language toggle. The answer follows the question's language, not this.
+  lang: z.enum(["en", "ar"]).optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().min(1).max(2_000),
+      }),
+    )
+    .max(6, "history is limited to 6 turns")
+    .default([]),
+});
+
+export type ChatErrorCode =
+  | "rate_limited"
+  | "billing"
+  | "embed_failed"
+  | "search_failed"
+  | "llm_failed";
+
+const ERROR_MESSAGES: Record<ChatErrorCode, string> = {
+  rate_limited:
+    "The free AI service is at its usage limit right now. Please try again in a minute.",
+  billing: "The AI service refused the request for billing reasons. Please ask the Help Desk.",
+  embed_failed: "Search is unavailable right now. Please try again.",
+  search_failed: "Search is unavailable right now. Please try again.",
+  llm_failed: "The answer could not be finished. Please try again.",
+};
+
+function errorCode(err: unknown, stage: "embed" | "search" | "llm"): ChatErrorCode {
+  if (err instanceof LlmError || err instanceof EmbedError) {
+    if (err.kind === "rate_limit") return "rate_limited";
+    if (err.kind === "billing") return "billing";
+  }
+  if (stage === "embed") return "embed_failed";
+  if (stage === "search") return "search_failed";
+  return "llm_failed";
+}
+
+const encoder = new TextEncoder();
+function sse(event: string, data: unknown): Uint8Array {
+  return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function jsonError(status: number, error: string): Response {
+  return Response.json({ error }, { status });
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const started = performance.now();
+
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return jsonError(413, "body is too large");
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return jsonError(400, "body must be JSON");
+  }
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) {
+    return jsonError(400, parsed.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
+  }
+  const { question, history } = parsed.data;
+  const lang = detectLang(question);
+
+  let llm: LlmProvider;
+  try {
+    llm = getLlmProvider();
+  } catch (err) {
+    // Misconfiguration (e.g. LLM_PROVIDER=anthropic with no key): tell the developer.
+    console.error(err);
+    return jsonError(500, err instanceof Error ? err.message : "LLM provider is not configured");
+  }
+
+  const log: RequestLogRow = {
+    lang,
+    provider: llm.name,
+    model: llm.model,
+    input_tokens: null,
+    output_tokens: null,
+    embed_ms: null,
+    search_ms: null,
+    first_token_ms: null,
+    total_ms: null,
+    error: null,
+  };
+  const signal = request.signal;
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true;
+      const send = (event: string, data: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(sse(event, data));
+        } catch {
+          open = false; // client went away
+        }
+      };
+      let stage: "embed" | "search" | "llm" = "embed";
+      const fail = (code: ChatErrorCode, err: unknown) => {
+        const detail = err instanceof Error ? err.message : String(err);
+        log.error = `${signal.aborted ? "client_aborted" : code}: ${detail}`.slice(0, 500);
+        console.error(`/api/chat ${stage} ${code}:`, detail);
+        send("error", { code, message: ERROR_MESSAGES[code] });
+      };
+
+      try {
+        const embedded = await embedQuery(question, { signal });
+        log.embed_ms = embedded.ms;
+
+        stage = "search";
+        const searchStarted = performance.now();
+        const passages: Passage[] = await searchPassages(embedded.embedding, question);
+        log.search_ms = Math.round(performance.now() - searchStarted);
+
+        send("sources", {
+          passages: passages.map((p) => ({
+            n: p.n,
+            file: p.sourceFile,
+            ref: p.sourceRef,
+            content: p.content,
+            score: p.score,
+          })),
+        });
+
+        stage = "llm";
+        const llmStarted = performance.now();
+        for await (const event of llm.stream({
+          system: buildSystemPrompt(lang),
+          messages: [...history, { role: "user", content: buildUserMessage(question, passages) }],
+          signal,
+        })) {
+          if (event.type === "text") {
+            log.first_token_ms ??= Math.round(performance.now() - llmStarted);
+            send("text", { text: event.text });
+          } else {
+            log.input_tokens = event.inputTokens;
+            log.output_tokens = event.outputTokens;
+          }
+        }
+
+        log.total_ms = Math.round(performance.now() - started);
+        send("done", {
+          timings: {
+            embed_ms: log.embed_ms,
+            search_ms: log.search_ms,
+            llm_first_token_ms: log.first_token_ms,
+            total_ms: log.total_ms,
+          },
+          tokens: { input: log.input_tokens, output: log.output_tokens },
+          provider: llm.name,
+          model: llm.model,
+        });
+      } catch (err) {
+        log.total_ms = Math.round(performance.now() - started);
+        fail(errorCode(err, stage), err);
+      } finally {
+        await writeRequestLog(log);
+        if (open) controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}

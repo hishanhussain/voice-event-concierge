@@ -23,7 +23,7 @@ const withDefault = (fallback: string) =>
 export const envSchema = z
   .object({
     // LLM
-    LLM_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["anthropic", "groq"]).default("anthropic")),
+    LLM_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["groq", "anthropic"]).default("groq")),
     ANTHROPIC_API_KEY: optionalSecret,
     ANTHROPIC_MODEL: withDefault("claude-haiku-5-5"),
     GROQ_API_KEY: optionalSecret,
@@ -43,6 +43,9 @@ export const envSchema = z
     ),
     VOYAGE_API_KEY: optionalSecret,
     VOYAGE_MODEL: withDefault("voyage-4"),
+    // Unset: picked from the key, like ingest/embedders.py (Atlas "al-" keys use
+    // https://ai.mongodb.com/v1, others https://api.voyageai.com/v1).
+    VOYAGE_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
     CLOUDFLARE_ACCOUNT_ID: optionalSecret,
     CLOUDFLARE_API_TOKEN: optionalSecret,
 
@@ -76,7 +79,10 @@ export const envSchema = z
     // Groq is always used for speech to text.
     requireKey("GROQ_API_KEY", "(Groq Whisper speech to text)");
     if (env.LLM_PROVIDER === "anthropic") {
-      requireKey("ANTHROPIC_API_KEY", "when LLM_PROVIDER=anthropic");
+      requireKey(
+        "ANTHROPIC_API_KEY",
+        "when LLM_PROVIDER=anthropic (no Anthropic credit on this account: set LLM_PROVIDER=groq)",
+      );
     }
     if (env.EMBEDDINGS_PROVIDER === "voyage") {
       requireKey("VOYAGE_API_KEY", "when EMBEDDINGS_PROVIDER=voyage");
