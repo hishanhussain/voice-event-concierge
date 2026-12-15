@@ -1,3 +1,4 @@
+import type { ConfirmErrorCode, UnavailableReason } from "@/lib/booking";
 import type { Lang } from "@/lib/lang";
 
 /**
@@ -29,6 +30,38 @@ export const UI_TEXT = {
     requestError: "Sorry, something went wrong with that question. Please try again.",
     tooLong: (max: number) => `Please keep your question under ${max} characters.`,
     you: "You asked",
+    booking: {
+      title: "Book a seat",
+      day: (n: number) => `Day ${n}`,
+      room: "Room",
+      time: "Time",
+      seatsLeft: (left: number, total: number) => `${left} of ${total} seats left`,
+      expiresIn: "Offer open for",
+      notYet: "Nothing is booked until you confirm.",
+      confirm: "Confirm booking",
+      cancel: "Cancel",
+      confirming: "Booking your seat…",
+      cancelled: "Cancelled. Nothing was booked.",
+      bookedTitle: "You're booked",
+      codeLabel: "Your booking code",
+      codeHint: (room: string) => `Show this code or the QR code at the door of the ${room}.`,
+      qrAlt: (code: string) => `QR code for booking ${code}`,
+      unavailableTitle: "No booking card",
+      unavailable: {
+        full: "This session is full. All seats are booked, so it can't be booked now.",
+        not_needed: "This session doesn't take bookings, so there is no seat to reserve.",
+      } satisfies Record<UnavailableReason, string>,
+      errors: {
+        invalid: "This booking offer is no longer valid. Please ask me to book again.",
+        not_found: "This booking offer is no longer valid. Please ask me to book again.",
+        expired: "This booking offer timed out after 2 minutes, so nothing was booked. Please ask me to book again.",
+        already_confirmed: "This booking is already confirmed. You don't need to confirm it again.",
+        full: "Sorry, this session filled up, so nothing was booked. The Help Desk in the Entrance 1 lobby can help.",
+        not_needed: "This session doesn't take bookings, so there is no seat to reserve.",
+        rate_limited: "Too many tries. Please wait a moment, then tap Confirm again.",
+        failed: "The booking couldn't be saved. Please try again, or ask the Help Desk in the Entrance 1 lobby.",
+      } satisfies Record<ConfirmErrorCode, string>,
+    },
   },
   ar: {
     eventName: "قمة ديونبريدج للتقنية 2027",
@@ -54,6 +87,38 @@ export const UI_TEXT = {
     requestError: "عذرًا، حدث خطأ في هذا السؤال. يرجى المحاولة مرة أخرى.",
     tooLong: (max: number) => `يرجى ألا يزيد سؤالك عن ${max} حرف.`,
     you: "سألت",
+    booking: {
+      title: "حجز مقعد",
+      day: (n: number) => `اليوم ${n}`,
+      room: "القاعة",
+      time: "الوقت",
+      seatsLeft: (left: number, total: number) => `المقاعد المتبقية: ${left} من ${total}`,
+      expiresIn: "ينتهي العرض خلال",
+      notYet: "لن يتم الحجز إلا بعد التأكيد.",
+      confirm: "تأكيد الحجز",
+      cancel: "إلغاء",
+      confirming: "جارٍ حجز مقعدك…",
+      cancelled: "تم الإلغاء. لم يُحجز أي مقعد.",
+      bookedTitle: "تم الحجز",
+      codeLabel: "رمز الحجز",
+      codeHint: (room: string) => `أظهر هذا الرمز أو رمز QR عند باب ${room}.`,
+      qrAlt: (code: string) => `رمز QR للحجز ${code}`,
+      unavailableTitle: "لا توجد بطاقة حجز",
+      unavailable: {
+        full: "اكتملت المقاعد في هذه الجلسة، لذا لا يمكن حجزها الآن.",
+        not_needed: "هذه الجلسة لا تحتاج إلى حجز، فلا يوجد مقعد لحجزه.",
+      } satisfies Record<UnavailableReason, string>,
+      errors: {
+        invalid: "عرض الحجز هذا لم يعد صالحًا. اطلب الحجز مرة أخرى من فضلك.",
+        not_found: "عرض الحجز هذا لم يعد صالحًا. اطلب الحجز مرة أخرى من فضلك.",
+        expired: "انتهت مهلة عرض الحجز بعد دقيقتين، ولم يُحجز أي مقعد. اطلب الحجز مرة أخرى من فضلك.",
+        already_confirmed: "هذا الحجز مؤكد بالفعل، ولا حاجة لتأكيده مرة أخرى.",
+        full: "عذرًا، اكتملت المقاعد في هذه الجلسة ولم يتم الحجز. يمكن لمكتب المساعدة في ردهة المدخل 1 مساعدتك.",
+        not_needed: "هذه الجلسة لا تحتاج إلى حجز، فلا يوجد مقعد لحجزه.",
+        rate_limited: "محاولات كثيرة. يرجى الانتظار لحظة ثم الضغط على «تأكيد الحجز» مرة أخرى.",
+        failed: "تعذر حفظ الحجز. يرجى المحاولة مرة أخرى أو السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      } satisfies Record<ConfirmErrorCode, string>,
+    },
   },
 } satisfies Record<Lang, unknown>;
 

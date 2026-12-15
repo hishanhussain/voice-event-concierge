@@ -420,7 +420,12 @@ describe("POST /api/chat tool loop", () => {
     expect(second[2]?.content).toContain("Lumen Displays (Hardware) is at booth B04 in Hall B.");
 
     expect(llm.calls).toHaveLength(2);
-    expect(llm.calls[0]?.tools?.map((t) => t.name)).toEqual(["find_sessions", "find_exhibitor", "get_directions"]);
+    expect(llm.calls[0]?.tools?.map((t) => t.name)).toEqual([
+      "find_sessions",
+      "find_exhibitor",
+      "get_directions",
+      "propose_booking",
+    ]);
     expect(llm.calls[0]?.toolChoice).toBe("auto");
     const [assistant, tool] = llm.calls[1]?.messages.slice(-2) ?? [];
     expect(assistant).toMatchObject({ role: "assistant", toolCalls: [{ id: "call_0", name: "find_exhibitor" }] });

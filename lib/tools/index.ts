@@ -4,16 +4,20 @@ import type { ToolCall, ToolSpec } from "@/lib/llm/types";
 import { findExhibitor } from "@/lib/tools/findExhibitor";
 import { findSessions } from "@/lib/tools/findSessions";
 import { getDirections } from "@/lib/tools/getDirections";
+import { proposeBooking } from "@/lib/tools/proposeBooking";
 import { ToolError, type ToolContext, type ToolDefinition, type ToolResult } from "@/lib/tools/types";
 
 /**
- * The read-only tools the model may call from /api/chat. None of them writes
- * anything; booking (M8) will be a separate, two-step tool.
+ * The tools the model may call from /api/chat. The first three only read.
+ * propose_booking writes one pending `booking_proposals` row and nothing else:
+ * no tool can write to `bookings`. A seat is booked only by
+ * /api/bookings/confirm, which the visitor triggers, never the model.
  */
 export const TOOLS: ToolDefinition[] = [
   findSessions as unknown as ToolDefinition,
   findExhibitor as unknown as ToolDefinition,
   getDirections as unknown as ToolDefinition,
+  proposeBooking as unknown as ToolDefinition,
 ];
 
 /** A zod object schema as plain JSON Schema, the shape both providers accept. */

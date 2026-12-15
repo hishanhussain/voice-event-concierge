@@ -2,9 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnswerView, type Turn } from "@/components/AnswerView";
+import { BookingCard } from "@/components/BookingCard";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { SourceCard } from "@/components/SourceCard";
 import { SuggestedQuestions } from "@/components/SuggestedQuestions";
+import {
+  confirmErrorSchema,
+  confirmSuccessSchema,
+  isConfirmable,
+  type BookingCardState,
+  type ConfirmErrorCode,
+} from "@/lib/booking";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
@@ -119,6 +127,15 @@ export function Kiosk() {
           case "text":
             update(id, (turn) => ({ ...turn, status: "answering", answer: turn.answer + event.data.text }));
             break;
+          case "booking_proposal": {
+            const proposal = event.data;
+            const deadline = Date.now() + proposal.expires_in_s * 1000;
+            update(id, (turn) => ({ ...turn, booking: { kind: "proposal", proposal, deadline, status: "pending" } }));
+            break;
+          }
+          case "booking_unavailable":
+            update(id, (turn) => ({ ...turn, booking: { kind: "unavailable", info: event.data } }));
+            break;
           case "done":
             finished = true;
             update(id, (turn) => ({ ...turn, status: "done", answerKind: event.data.answer_kind }));
@@ -135,6 +152,55 @@ export function Kiosk() {
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
     }
+  }
+
+  function updateBooking(id: number, change: (card: Extract<BookingCardState, { kind: "proposal" }>) => BookingCardState) {
+    update(id, (turn) => (turn.booking?.kind === "proposal" ? { ...turn, booking: change(turn.booking) } : turn));
+  }
+
+  /**
+   * The visitor tapped Confirm. This is the only way the kiosk books a seat:
+   * /api/bookings/confirm runs confirm_booking, which re-checks everything.
+   */
+  async function confirmBooking(turn: Turn) {
+    const card = turn.booking;
+    // The server re-checks expiry; the card hides Confirm once its countdown ends.
+    if (card?.kind !== "proposal" || !isConfirmable(card)) return;
+    updateBooking(turn.id, (c) => ({ ...c, status: "confirming", error: undefined }));
+
+    let code: string | undefined;
+    let error: ConfirmErrorCode = "failed";
+    try {
+      const res = await fetch("/api/bookings/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proposal_id: card.proposal.proposal_id }),
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (res.ok) {
+        const ok = confirmSuccessSchema.safeParse(json);
+        if (ok.success) code = ok.data.booking_code;
+      } else {
+        const bad = confirmErrorSchema.safeParse(json);
+        if (bad.success) error = bad.data.code;
+      }
+    } catch {
+      // network failure: "failed", which the visitor can retry
+    }
+    updateBooking(turn.id, (c) =>
+      code ? { ...c, status: "confirmed", code, error: undefined } : { ...c, status: "error", error },
+    );
+  }
+
+  /** Cancel only closes the card; the unconfirmed proposal expires by itself in 2 minutes. */
+  function cancelBooking(turn: Turn) {
+    updateBooking(turn.id, (c) => (c.status === "confirming" ? c : { ...c, status: "cancelled", error: undefined }));
+  }
+
+  function expireBooking(turn: Turn) {
+    updateBooking(turn.id, (c) =>
+      c.status === "pending" || c.status === "error" ? { ...c, status: "error", error: "expired" } : c,
+    );
   }
 
   function retry(turn: Turn) {
@@ -202,7 +268,17 @@ export function Kiosk() {
                   uiLang={uiLang}
                   onOpenSource={(n) => setOpenSource({ turnId: turn.id, n })}
                   onRetry={() => retry(turn)}
-                />
+                >
+                  {turn.booking && (
+                    <BookingCard
+                      card={turn.booking}
+                      lang={turn.lang}
+                      onConfirm={() => void confirmBooking(turn)}
+                      onCancel={() => cancelBooking(turn)}
+                      onExpire={() => expireBooking(turn)}
+                    />
+                  )}
+                </AnswerView>
               ))
             )}
           </div>

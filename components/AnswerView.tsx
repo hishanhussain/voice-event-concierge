@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { RichText } from "@/components/RichText";
+import type { BookingCardState } from "@/lib/booking";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { describeSource } from "@/lib/sources";
 import { citedNumbers, type AnswerKind, type SourcePassage } from "@/lib/stream";
@@ -17,6 +19,8 @@ export type Turn = {
   sources: SourcePassage[];
   answerKind?: AnswerKind;
   error?: string;
+  /** A booking card from propose_booking, if the model called it. */
+  booking?: BookingCardState;
 };
 
 type Props = {
@@ -25,6 +29,8 @@ type Props = {
   uiLang: Lang;
   onOpenSource: (n: number) => void;
   onRetry: () => void;
+  /** Shown under the answer text, e.g. the booking card. */
+  children?: ReactNode;
 };
 
 function Dots() {
@@ -46,7 +52,7 @@ function Dots() {
  * chips that open source n. The chip's visible pill is small so the text
  * stays readable, but its touch area is a full 56px square.
  */
-export function AnswerView({ turn, uiLang, onOpenSource, onRetry }: Props) {
+export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Props) {
   const t = UI_TEXT[turn.lang];
   const streaming = turn.status === "answering";
   const byN = new Map(turn.sources.map((p) => [p.n, p]));
@@ -123,6 +129,8 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry }: Props) {
             </button>
           </div>
         )}
+
+        {children}
 
         {cited.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-stone-200 pt-4">
