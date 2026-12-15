@@ -7,12 +7,16 @@ import {
   BUSY_ANSWER,
   buildSystemPrompt,
   buildUserMessage,
+  formatToolResult,
   HELP_DESK_ANSWER,
 } from "@/lib/llm/prompts";
 import { getLlmProvider } from "@/lib/llm/provider";
-import { LlmError, type LlmProvider } from "@/lib/llm/types";
+import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
 import { isBelowGuard, searchPassages, topSimilarity, type Passage } from "@/lib/search";
+import { getSupabase } from "@/lib/supabase";
+import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS, runToolCall, TOOL_SPECS } from "@/lib/tools";
+import type { ToolSource } from "@/lib/tools/types";
 
 /**
  * POST /api/chat  { question, lang?, history? }
@@ -20,8 +24,14 @@ import { isBelowGuard, searchPassages, topSimilarity, type Passage } from "@/lib
  * Answers with a server-sent event stream:
  *   event: sources  { passages: [{ n, file, ref, content, score, similarity }] }
  *   event: text     { text }                         (zero or more)
- *   event: done     { answer_kind, top_similarity, timings, tokens, provider, model }
+ *   event: done     { answer_kind, top_similarity, timings, tokens, provider, model, tool_calls }
  *   event: error    { code, message }                (on failure, last)
+ *
+ * Tool loop: the model may call the read-only tools in lib/tools for up to
+ * MAX_TOOL_ROUNDS rounds; the next call must answer (tool_choice "none"). Each
+ * tool result item becomes a numbered source after the search passages, and a
+ * new `sources` event carries the whole list again (it replaces the earlier
+ * one). Tool sources have score and similarity null. `tokens` add up every round.
  *
  * answer_kind says where the text came from:
  *   llm           the primary model answered from the passages
@@ -77,7 +87,7 @@ const ERROR_MESSAGES: Record<Exclude<ChatErrorCode, "rate_limited" | "billing">,
   },
 };
 
-function errorCode(err: unknown, stage: "embed" | "search" | "llm"): ChatErrorCode {
+function errorCode(err: unknown, stage: "embed" | "search" | "llm" | "tools"): ChatErrorCode {
   if (err instanceof LlmError || err instanceof EmbedError) {
     if (err.kind === "rate_limit") return "rate_limited";
     if (err.kind === "billing") return "billing";
@@ -90,6 +100,25 @@ function errorCode(err: unknown, stage: "embed" | "search" | "llm"): ChatErrorCo
 const encoder = new TextEncoder();
 function sse(event: string, data: unknown): Uint8Array {
   return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+/** One numbered source as the screen gets it. Tool sources have no score or similarity. */
+type SourceEntry = {
+  n: number;
+  file: string;
+  ref: string;
+  content: string;
+  score: number | null;
+  similarity: number | null;
+};
+
+/** Groq answers 400 tool_use_failed when the model writes a malformed tool call. */
+function isToolUseFailure(err: unknown): boolean {
+  return err instanceof LlmError && /tool_use_failed|tool call validation failed/i.test(err.message);
+}
+
+function addTokens(a: number | null, b: number | null): number | null {
+  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
 }
 
 function jsonError(status: number, error: string): Response {
@@ -134,6 +163,7 @@ export async function POST(request: Request): Promise<Response> {
     search_ms: null,
     first_token_ms: null,
     total_ms: null,
+    tool_calls: [],
     error: null,
     answer_kind: null,
     top_similarity: null,
@@ -151,7 +181,7 @@ export async function POST(request: Request): Promise<Response> {
           open = false; // client went away
         }
       };
-      let stage: "embed" | "search" | "llm" = "embed";
+      let stage: "embed" | "search" | "llm" | "tools" = "embed";
       const done = (answerKind: AnswerKind) => {
         log.answer_kind = answerKind;
         log.total_ms = Math.round(performance.now() - started);
@@ -167,6 +197,7 @@ export async function POST(request: Request): Promise<Response> {
           tokens: { input: log.input_tokens, output: log.output_tokens },
           provider: log.provider,
           model: log.model,
+          tool_calls: log.tool_calls,
         });
       };
       const fail = (code: ChatErrorCode, err: unknown) => {
@@ -204,38 +235,97 @@ export async function POST(request: Request): Promise<Response> {
           return;
         }
 
-        send("sources", {
-          passages: passages.map((p) => ({
-            n: p.n,
-            file: p.sourceFile,
-            ref: p.sourceRef,
-            content: p.content,
-            score: p.score,
-            similarity: p.similarity,
-          })),
-        });
+        const sources: SourceEntry[] = passages.map((p) => ({
+          n: p.n,
+          file: p.sourceFile,
+          ref: p.sourceRef,
+          content: p.content,
+          score: p.score,
+          similarity: p.similarity,
+        }));
+        send("sources", { passages: sources });
+
+        /** Numbers tool items after the existing sources; an item already listed keeps its number. */
+        const addSources = (items: ToolSource[]) =>
+          items.map((item) => {
+            const existing = sources.find((x) => x.file === item.file && x.ref === item.ref);
+            if (existing) return { n: existing.n, sourceFile: item.file, sourceRef: item.ref, content: item.content };
+            const entry: SourceEntry = { n: sources.length + 1, ...item, score: null, similarity: null };
+            sources.push(entry);
+            return { n: entry.n, sourceFile: item.file, sourceRef: item.ref, content: item.content };
+          });
 
         stage = "llm";
         const llmStarted = performance.now();
         let answerKind: AnswerKind = "llm";
-        for await (const event of llm.stream({
-          system: buildSystemPrompt(lang),
-          messages: [...history, { role: "user", content: buildUserMessage(question, passages) }],
-          signal,
-        })) {
-          if (event.type === "text") {
-            log.first_token_ms ??= Math.round(performance.now() - llmStarted);
-            send("text", { text: event.text });
-          } else if (event.type === "fallback") {
-            answerKind = "llm_fallback";
-            log.provider = event.provider;
-            log.model = event.model;
-            log.error = `fallback: ${event.from} ${event.reason}: ${event.message}`.slice(0, 500);
-          } else {
-            log.input_tokens = event.inputTokens;
-            log.output_tokens = event.outputTokens;
+        const system = buildSystemPrompt(lang);
+        const messages: LlmMessage[] = [...history, { role: "user", content: buildUserMessage(question, passages) }];
+        const toolCtx = { supabase: getSupabase, signal };
+        const toolCalls = log.tool_calls ?? [];
+        let answered = "";
+        let forceFinal = false;
+
+        for (let round = 0; ; round++) {
+          // After MAX_TOOL_ROUNDS rounds of tools, the next call must answer.
+          const final = forceFinal || round >= MAX_TOOL_ROUNDS;
+          let roundText = "";
+          let calls: ToolCall[] = [];
+          try {
+            for await (const event of llm.stream({
+              system,
+              messages,
+              tools: TOOL_SPECS,
+              toolChoice: final ? "none" : "auto",
+              signal,
+            })) {
+              if (event.type === "text") {
+                log.first_token_ms ??= Math.round(performance.now() - llmStarted);
+                roundText += event.text;
+                send("text", { text: event.text });
+              } else if (event.type === "tool_calls") {
+                calls = event.calls;
+              } else if (event.type === "fallback") {
+                answerKind = "llm_fallback";
+                log.provider = event.provider;
+                log.model = event.model;
+                log.error = `fallback: ${event.from} ${event.reason}: ${event.message}`.slice(0, 500);
+              } else {
+                log.input_tokens = addTokens(log.input_tokens, event.inputTokens);
+                log.output_tokens = addTokens(log.output_tokens, event.outputTokens);
+              }
+            }
+          } catch (err) {
+            // A malformed tool call: answer from the passages instead of failing.
+            if (!final && roundText === "" && isToolUseFailure(err) && !signal.aborted) {
+              console.warn("/api/chat tool_use_failed; answering without tools:", (err as Error).message.slice(0, 300));
+              forceFinal = true;
+              continue;
+            }
+            throw err;
           }
+          answered += roundText;
+          if (final || calls.length === 0) break;
+
+          stage = "tools";
+          messages.push({ role: "assistant", content: roundText, toolCalls: calls });
+          const before = sources.length;
+          for (const [i, call] of calls.entries()) {
+            toolCalls.push(call.name.slice(0, 40));
+            const outcome =
+              i < MAX_CALLS_PER_ROUND
+                ? await runToolCall(call, toolCtx)
+                : { ok: false as const, name: call.name, error: `At most ${MAX_CALLS_PER_ROUND} tool calls per turn.` };
+            const content = outcome.ok
+              ? formatToolResult({ ok: true, passages: addSources(outcome.result.sources), note: outcome.result.note })
+              : formatToolResult(outcome);
+            messages.push({ role: "tool", toolCallId: call.id, name: call.name, content });
+          }
+          if (sources.length > before) send("sources", { passages: sources });
+          stage = "llm";
         }
+
+        // The model said nothing at all (e.g. it kept asking for tools): never leave the visitor in silence.
+        if (answered.trim() === "") send("text", { text: HELP_DESK_ANSWER[lang] });
 
         done(answerKind);
       } catch (err) {

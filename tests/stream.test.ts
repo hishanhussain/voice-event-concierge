@@ -154,6 +154,15 @@ describe("segmentAnswer", () => {
     expect(ltr("Session D1-09 runs 13:30-15:00 in Room 1.")).toEqual(["D1-09", "13:30-15:00"]);
     expect(ltr("من ١٢:٣٠ – ١٣:٣٠")).toEqual(["١٢:٣٠ – ١٣:٣٠"]);
     expect(ltr("Park in P1 next to Entrance 1; speaker S11.")).toEqual(["P1", "S11"]);
+    // 12-hour times keep AM/PM (or ص/م) in the same left-to-right run.
+    expect(ltr("Securing AI agents is at 03:30 PM in Room 1.")).toEqual(["03:30 PM"]);
+    expect(ltr("From 01:30 PM to 03:00 PM.")).toEqual(["01:30 PM", "03:00 PM"]);
+    expect(ltr("Doors open at 8:00am, lunch 12:30 p.m.")).toEqual(["8:00am", "12:30 p.m"]);
+    expect(ltr("الجلسة الساعة 03:30 م في القاعة 1.")).toEqual(["03:30 م"]);
+    expect(ltr("من 01:30 م إلى 03:00 م")).toEqual(["01:30 م", "03:00 م"]);
+    expect(ltr("تبدأ 09:00 ص")).toEqual(["09:00 ص"]);
+    // "م" that starts a word (من) is not a PM marker.
+    expect(ltr("10:00 من فضلك")).toEqual(["10:00"]);
   });
 
   it("does not treat plain words, numbers or prices as LTR runs", () => {

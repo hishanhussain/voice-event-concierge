@@ -19,7 +19,7 @@
 - [x] M4 Hybrid search and first answer
 - [x] M5 Answer rules and provider switch
 - [x] M6 Chat screen
-- [ ] M7 Search tools
+- [x] M7 Search tools
 - [ ] M8 Booking
 - [ ] M9 Voice in
 - [ ] M10 Voice out
