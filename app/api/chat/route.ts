@@ -2,21 +2,36 @@ import "server-only";
 import { z } from "zod";
 import { embedQuery } from "@/lib/embed/provider";
 import { EmbedError } from "@/lib/embed/types";
-import { detectLang } from "@/lib/lang";
-import { buildSystemPrompt, buildUserMessage } from "@/lib/llm/prompts";
+import { detectLang, type Lang } from "@/lib/lang";
+import {
+  BUSY_ANSWER,
+  buildSystemPrompt,
+  buildUserMessage,
+  HELP_DESK_ANSWER,
+} from "@/lib/llm/prompts";
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmProvider } from "@/lib/llm/types";
-import { writeRequestLog, type RequestLogRow } from "@/lib/log";
-import { searchPassages, type Passage } from "@/lib/search";
+import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
+import { isBelowGuard, searchPassages, topSimilarity, type Passage } from "@/lib/search";
 
 /**
  * POST /api/chat  { question, lang?, history? }
  *
  * Answers with a server-sent event stream:
- *   event: sources  { passages: [{ n, file, ref, content, score }] }   (always first)
- *   event: text     { text }                                           (zero or more)
- *   event: done     { timings, tokens, provider, model }               (on success)
- *   event: error    { code, message }                                  (on failure, last)
+ *   event: sources  { passages: [{ n, file, ref, content, score, similarity }] }
+ *   event: text     { text }                         (zero or more)
+ *   event: done     { answer_kind, top_similarity, timings, tokens, provider, model }
+ *   event: error    { code, message }                (on failure, last)
+ *
+ * answer_kind says where the text came from:
+ *   llm           the primary model answered from the passages
+ *   llm_fallback  the primary hit a quota or billing error; the other provider answered
+ *   help_desk     no passage reached MIN_TOP_SIMILARITY: the LLM was skipped and the
+ *                 fixed Help Desk answer was sent (sources is then empty)
+ *   busy          a free limit was hit and nothing could take over: the fixed "busy"
+ *                 answer was sent (an embedding limit gives no sources event)
+ * Fixed answers come as one text event in the question's language, so the
+ * kiosk speaks them like any other answer.
  *
  * A bad body gets a JSON { error } with status 400 before any stream starts.
  * One request_log row is written per request, success or failure.
@@ -46,13 +61,20 @@ export type ChatErrorCode =
   | "search_failed"
   | "llm_failed";
 
-const ERROR_MESSAGES: Record<ChatErrorCode, string> = {
-  rate_limited:
-    "The free AI service is at its usage limit right now. Please try again in a minute.",
-  billing: "The AI service refused the request for billing reasons. Please ask the Help Desk.",
-  embed_failed: "Search is unavailable right now. Please try again.",
-  search_failed: "Search is unavailable right now. Please try again.",
-  llm_failed: "The answer could not be finished. Please try again.",
+/** Visitor-facing errors. Quota and billing errors get BUSY_ANSWER instead. */
+const ERROR_MESSAGES: Record<Exclude<ChatErrorCode, "rate_limited" | "billing">, Record<Lang, string>> = {
+  embed_failed: {
+    en: "Search is unavailable right now. Please try again.",
+    ar: "البحث غير متاح الآن. يرجى المحاولة مرة أخرى.",
+  },
+  search_failed: {
+    en: "Search is unavailable right now. Please try again.",
+    ar: "البحث غير متاح الآن. يرجى المحاولة مرة أخرى.",
+  },
+  llm_failed: {
+    en: "The answer could not be finished. Please try again.",
+    ar: "تعذر إكمال الإجابة. يرجى المحاولة مرة أخرى.",
+  },
 };
 
 function errorCode(err: unknown, stage: "embed" | "search" | "llm"): ChatErrorCode {
@@ -90,7 +112,8 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(400, parsed.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
   }
   const { question, history } = parsed.data;
-  const lang = detectLang(question);
+  // The question decides; the UI toggle only breaks a tie for text with no letters.
+  const lang = detectLang(question, parsed.data.lang);
 
   let llm: LlmProvider;
   try {
@@ -112,6 +135,8 @@ export async function POST(request: Request): Promise<Response> {
     first_token_ms: null,
     total_ms: null,
     error: null,
+    answer_kind: null,
+    top_similarity: null,
   };
   const signal = request.signal;
 
@@ -127,11 +152,36 @@ export async function POST(request: Request): Promise<Response> {
         }
       };
       let stage: "embed" | "search" | "llm" = "embed";
+      const done = (answerKind: AnswerKind) => {
+        log.answer_kind = answerKind;
+        log.total_ms = Math.round(performance.now() - started);
+        send("done", {
+          answer_kind: answerKind,
+          top_similarity: log.top_similarity,
+          timings: {
+            embed_ms: log.embed_ms,
+            search_ms: log.search_ms,
+            llm_first_token_ms: log.first_token_ms,
+            total_ms: log.total_ms,
+          },
+          tokens: { input: log.input_tokens, output: log.output_tokens },
+          provider: log.provider,
+          model: log.model,
+        });
+      };
       const fail = (code: ChatErrorCode, err: unknown) => {
         const detail = err instanceof Error ? err.message : String(err);
-        log.error = `${signal.aborted ? "client_aborted" : code}: ${detail}`.slice(0, 500);
+        const entry = `${signal.aborted ? "client_aborted" : code}: ${detail}`;
+        // Keep the fallback note, if any, so the row shows both failures.
+        log.error = (log.error ? `${log.error}; then ${entry}` : entry).slice(0, 500);
         console.error(`/api/chat ${stage} ${code}:`, detail);
-        send("error", { code, message: ERROR_MESSAGES[code] });
+        if (code === "rate_limited" || code === "billing") {
+          send("text", { text: BUSY_ANSWER[lang] });
+          done("busy");
+        } else {
+          log.total_ms = Math.round(performance.now() - started);
+          send("error", { code, message: ERROR_MESSAGES[code][lang] });
+        }
       };
 
       try {
@@ -142,6 +192,17 @@ export async function POST(request: Request): Promise<Response> {
         const searchStarted = performance.now();
         const passages: Passage[] = await searchPassages(embedded.embedding, question);
         log.search_ms = Math.round(performance.now() - searchStarted);
+        log.top_similarity = topSimilarity(passages);
+
+        if (isBelowGuard(passages)) {
+          // Nothing in the data is close to the question: no LLM call, no sources.
+          log.provider = null;
+          log.model = null;
+          send("sources", { passages: [] });
+          send("text", { text: HELP_DESK_ANSWER[lang] });
+          done("help_desk");
+          return;
+        }
 
         send("sources", {
           passages: passages.map((p) => ({
@@ -150,11 +211,13 @@ export async function POST(request: Request): Promise<Response> {
             ref: p.sourceRef,
             content: p.content,
             score: p.score,
+            similarity: p.similarity,
           })),
         });
 
         stage = "llm";
         const llmStarted = performance.now();
+        let answerKind: AnswerKind = "llm";
         for await (const event of llm.stream({
           system: buildSystemPrompt(lang),
           messages: [...history, { role: "user", content: buildUserMessage(question, passages) }],
@@ -163,26 +226,19 @@ export async function POST(request: Request): Promise<Response> {
           if (event.type === "text") {
             log.first_token_ms ??= Math.round(performance.now() - llmStarted);
             send("text", { text: event.text });
+          } else if (event.type === "fallback") {
+            answerKind = "llm_fallback";
+            log.provider = event.provider;
+            log.model = event.model;
+            log.error = `fallback: ${event.from} ${event.reason}: ${event.message}`.slice(0, 500);
           } else {
             log.input_tokens = event.inputTokens;
             log.output_tokens = event.outputTokens;
           }
         }
 
-        log.total_ms = Math.round(performance.now() - started);
-        send("done", {
-          timings: {
-            embed_ms: log.embed_ms,
-            search_ms: log.search_ms,
-            llm_first_token_ms: log.first_token_ms,
-            total_ms: log.total_ms,
-          },
-          tokens: { input: log.input_tokens, output: log.output_tokens },
-          provider: llm.name,
-          model: llm.model,
-        });
+        done(answerKind);
       } catch (err) {
-        log.total_ms = Math.round(performance.now() - started);
         fail(errorCode(err, stage), err);
       } finally {
         await writeRequestLog(log);
