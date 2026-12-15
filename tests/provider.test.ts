@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { AnthropicProvider, toAnthropicMessages, type AnthropicMessagesClient } from "@/lib/llm/anthropic";
 import { GroqProvider, type GroqChatClient } from "@/lib/llm/groq";
-import { createLlmProvider } from "@/lib/llm/provider";
-import { classifyHttpError, LlmError, MAX_OUTPUT_TOKENS, type LlmEvent } from "@/lib/llm/types";
+import { createLlmProvider, FallbackLlmProvider } from "@/lib/llm/provider";
+import {
+  classifyHttpError,
+  LlmError,
+  MAX_OUTPUT_TOKENS,
+  type LlmEvent,
+  type LlmProvider,
+} from "@/lib/llm/types";
 
 async function collect(events: AsyncIterable<LlmEvent>): Promise<LlmEvent[]> {
   const out: LlmEvent[] = [];
@@ -148,16 +154,24 @@ describe("createLlmProvider", () => {
     ANTHROPIC_API_KEY: undefined,
   };
 
-  it("picks Groq by default", () => {
+  it("picks Groq by default, with no fallback when ANTHROPIC_API_KEY is empty", () => {
     const llm = createLlmProvider({ ...base, LLM_PROVIDER: "groq" });
     expect(llm.name).toBe("groq");
     expect(llm.model).toBe("openai/gpt-oss-120b");
+    expect(llm.fallback).toBeNull();
   });
 
-  it("picks Anthropic when asked and a key is set", () => {
+  it("adds Anthropic as Groq's fallback only when its key is set", () => {
+    const llm = createLlmProvider({ ...base, LLM_PROVIDER: "groq", ANTHROPIC_API_KEY: "sk-ant" });
+    expect(llm.name).toBe("groq");
+    expect(llm.fallback).toMatchObject({ name: "anthropic", model: "claude-haiku-5-5" });
+  });
+
+  it("picks Anthropic when asked and a key is set, with Groq as fallback", () => {
     const llm = createLlmProvider({ ...base, LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-ant" });
     expect(llm.name).toBe("anthropic");
     expect(llm.model).toBe("claude-haiku-5-5");
+    expect(llm.fallback).toMatchObject({ name: "groq", model: "openai/gpt-oss-120b" });
   });
 
   it("fails with a clear message when Anthropic is picked with no key", () => {
@@ -178,5 +192,180 @@ describe("classifyHttpError", () => {
     [undefined, "fetch failed", "other"],
   ] as const)("%s %s -> %s", (status, message, kind) => {
     expect(classifyHttpError(status, message)).toBe(kind);
+  });
+});
+
+describe("FallbackLlmProvider", () => {
+  const groqFails = (status: number, message: string) =>
+    new GroqProvider({
+      apiKey: "gsk_test",
+      model: "openai/gpt-oss-120b",
+      client: {
+        chat: {
+          completions: {
+            create: vi.fn(async () => {
+              throw httpError(status, message);
+            }),
+          },
+        },
+      } as unknown as GroqChatClient,
+    });
+
+  function claudeAnswers(text: string) {
+    const create = vi.fn(async () =>
+      fromArray([
+        { type: "message_start", message: { usage: { input_tokens: 650, output_tokens: 1 } } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } },
+      ]),
+    );
+    const provider = new AnthropicProvider({
+      apiKey: "sk-ant-test",
+      model: "claude-haiku-5-5",
+      client: { messages: { create } } as unknown as AnthropicMessagesClient,
+    });
+    return { provider, create };
+  }
+
+  /** A provider that yields `events`, then throws `error` if given. */
+  function scripted(name: "groq" | "anthropic", events: LlmEvent[], error?: Error): LlmProvider & { calls: number } {
+    return {
+      name,
+      model: `${name}-model`,
+      calls: 0,
+      async *stream() {
+        this.calls += 1;
+        for (const e of events) yield e;
+        if (error) throw error;
+      },
+    };
+  }
+
+  it.each([
+    [429, "Rate limit reached for model openai/gpt-oss-120b on requests per day (RPD)", "rate_limit"],
+    [402, "Payment required", "billing"],
+  ] as const)("a mocked %i from Groq falls back to Anthropic and says so first", async (status, message, reason) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const claude = claudeAnswers("Lunch is in the Food Court [1].");
+    const llm = new FallbackLlmProvider(groqFails(status, message), claude.provider);
+
+    const events = await collect(llm.stream(request));
+
+    expect(events).toEqual([
+      { type: "fallback", from: "groq", provider: "anthropic", model: "claude-haiku-5-5", reason, message },
+      { type: "text", text: "Lunch is in the Food Court [1]." },
+      { type: "final", inputTokens: 650, outputTokens: 9 },
+    ]);
+    expect(claude.create).toHaveBeenCalledTimes(1);
+    const [params] = claude.create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params).toMatchObject({ system: request.system, messages: request.messages });
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/LLM fallback: groq/));
+    vi.restoreAllMocks();
+  });
+
+  it("a billing error is also reported loudly for the developer", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const llm = new FallbackLlmProvider(groqFails(402, "Payment required"), null);
+
+    await expect(collect(llm.stream(request))).rejects.toMatchObject({ kind: "billing" });
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/billing error from groq/));
+    vi.restoreAllMocks();
+  });
+
+  it("with no fallback key, a Groq 429 is thrown as rate_limit (the route then says busy)", async () => {
+    const llm = createLlmProvider({
+      LLM_PROVIDER: "groq",
+      GROQ_API_KEY: "gsk_test",
+      GROQ_LLM_MODEL: "openai/gpt-oss-120b",
+      ANTHROPIC_API_KEY: undefined,
+      ANTHROPIC_MODEL: "claude-haiku-5-5",
+    });
+    const primary = groqFails(429, "Rate limit reached");
+    const wrapped = new FallbackLlmProvider(primary, llm.fallback);
+
+    await expect(collect(wrapped.stream(request))).rejects.toMatchObject({
+      kind: "rate_limit",
+      provider: "groq",
+      status: 429,
+    });
+  });
+
+  it.each([
+    [401, "Invalid API Key"],
+    [500, "Internal server error"],
+  ])("does not fall back on a %i", async (status, message) => {
+    const fallback = scripted("anthropic", [{ type: "text", text: "never" }]);
+    const llm = new FallbackLlmProvider(groqFails(status, message), fallback);
+
+    await expect(collect(llm.stream(request))).rejects.toMatchObject({ provider: "groq", status });
+    expect(fallback.calls).toBe(0);
+  });
+
+  it("does not fall back once text has started", async () => {
+    const primary = scripted(
+      "groq",
+      [{ type: "text", text: "Lunch is " }],
+      new LlmError("groq", "rate_limit", "Rate limit reached", { status: 429 }),
+    );
+    const fallback = scripted("anthropic", [{ type: "text", text: "never" }]);
+    const llm = new FallbackLlmProvider(primary, fallback);
+
+    const seen: LlmEvent[] = [];
+    await expect(
+      (async () => {
+        for await (const e of llm.stream(request)) seen.push(e);
+      })(),
+    ).rejects.toMatchObject({ kind: "rate_limit" });
+    expect(seen).toEqual([{ type: "text", text: "Lunch is " }]);
+    expect(fallback.calls).toBe(0);
+  });
+
+  it("does not fall back when the visitor has gone (request aborted)", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fallback = scripted("anthropic", [{ type: "text", text: "never" }]);
+    const llm = new FallbackLlmProvider(groqFails(429, "Rate limit reached"), fallback);
+
+    await expect(collect(llm.stream({ ...request, signal: controller.signal }))).rejects.toMatchObject({
+      kind: "rate_limit",
+    });
+    expect(fallback.calls).toBe(0);
+  });
+
+  it("when the fallback is at its limit too, throws the fallback's error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fallback = scripted(
+      "anthropic",
+      [],
+      Object.assign(new Error("rate_limit_error: Number of requests has exceeded your rate limit"), { status: 429 }),
+    );
+    const llm = new FallbackLlmProvider(groqFails(429, "Rate limit reached"), fallback);
+
+    const seen: LlmEvent[] = [];
+    await expect(
+      (async () => {
+        for await (const e of llm.stream(request)) seen.push(e);
+      })(),
+    ).rejects.toMatchObject({ kind: "rate_limit", provider: "anthropic" });
+    expect(seen.map((e) => e.type)).toEqual(["fallback"]);
+    expect(fallback.calls).toBe(1);
+    vi.restoreAllMocks();
+  });
+
+  it("passes a successful primary stream through untouched", async () => {
+    const primary = scripted("groq", [
+      { type: "text", text: "Hi" },
+      { type: "final", inputTokens: 1, outputTokens: 1 },
+    ]);
+    const fallback = scripted("anthropic", []);
+    const llm = new FallbackLlmProvider(primary, fallback);
+
+    expect(await collect(llm.stream(request))).toEqual([
+      { type: "text", text: "Hi" },
+      { type: "final", inputTokens: 1, outputTokens: 1 },
+    ]);
+    expect(fallback.calls).toBe(0);
   });
 });

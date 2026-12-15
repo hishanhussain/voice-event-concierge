@@ -88,7 +88,7 @@ Both embedding models are 1024-dimensional, so the table does not change when sw
 
 ## Architecture in one paragraph
 
-The browser only records audio and speaks. `/api/stt` turns a clip into text. `/api/chat` embeds the question, runs `hybrid_search` in Supabase (vector top 20 and full-text top 20 merged with reciprocal rank fusion, k = 60), sends the top 6 passages to the LLM with four tools, and streams the answer back. The browser splits the stream into sentences and speaks each one as soon as it is complete. Bookings are two-step: the model can only call `propose_booking`, which saves a pending proposal and returns it to the screen; the booking is written only by `/api/bookings/confirm`, after the visitor taps Confirm or says yes. The LLM never writes to the database.
+The browser only records audio and speaks. `/api/stt` turns a clip into text. `/api/chat` embeds the question, runs `hybrid_search` in Supabase (vector top 20 and full-text top 20 merged with reciprocal rank fusion, k = 60). If no passage reaches `MIN_TOP_SIMILARITY`, it skips the LLM and sends the fixed Help Desk answer; otherwise it sends the top 6 passages to the LLM with four tools, and streams the answer back. The browser splits the stream into sentences and speaks each one as soon as it is complete. Bookings are two-step: the model can only call `propose_booking`, which saves a pending proposal and returns it to the screen; the booking is written only by `/api/bookings/confirm`, after the visitor taps Confirm or says yes. The LLM never writes to the database.
 
 ## Data model (Supabase)
 
@@ -96,9 +96,9 @@ The browser only records audio and speaks. `/api/stt` turns a clip into text. `/
 - `sessions`: session_id (e.g. `D1-09`), day, date, start_time, end_time, title, track, room, speaker_ids, description, seat_limit (null = no booking needed; 30 for the two workshops).
 - `booking_proposals`: id (uuid), session_id, created_at, expires_at (2 minutes), status (`pending`, `confirmed`, `expired`).
 - `bookings`: id, session_id, booking_code (6 chars, unambiguous letters and digits), created_at.
-- `request_log`: id, created_at, lang, provider, model, input_tokens, output_tokens, stt_ms, embed_ms, search_ms, first_token_ms, total_ms, first_audio_ms, tool_calls, error. No audio, no transcript text, no IP.
+- `request_log`: id, created_at, lang, provider, model, input_tokens, output_tokens, stt_ms, embed_ms, search_ms, first_token_ms, total_ms, first_audio_ms, tool_calls, answer_kind (`llm`, `llm_fallback`, `help_desk`, `busy`), top_similarity, error. No audio, no transcript text, no IP.
 - `rate_limits`: key, window_start, count.
-- SQL functions: `hybrid_search(query_embedding, query_text, match_count)`, `confirm_booking(proposal_id)` (one transaction: checks proposal is pending and unexpired, checks seats left, inserts booking, marks proposal confirmed), `hit_rate_limit(key, window_seconds, max_hits)`.
+- SQL functions: `hybrid_search(query_embedding, query_text, match_count)` (returns the RRF `score` and the cosine `similarity` per passage), `confirm_booking(proposal_id)` (one transaction: checks proposal is pending and unexpired, checks seats left, inserts booking, marks proposal confirmed), `hit_rate_limit(key, window_seconds, max_hits)`.
 
 Row Level Security is on for every table with no public policies; only the server (service role) reads and writes.
 

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedError } from "@/lib/embed/types";
+import { BUSY_ANSWER, HELP_DESK_ANSWER } from "@/lib/llm/prompts";
 import { LlmError, type LlmEvent, type LlmProvider, type LlmRequest } from "@/lib/llm/types";
+import { MIN_TOP_SIMILARITY } from "@/lib/search";
 
 // Embeddings, the LLM and Supabase are mocked; lib/search.ts and lib/log.ts run
 // for real against the fake Supabase client.
@@ -20,8 +22,14 @@ vi.mock("@/lib/supabase", () => ({
 const { POST } = await import("@/app/api/chat/route");
 
 const ROWS = [
-  { id: 11, source_file: "agenda.csv", source_ref: "D1-07", content: "12:30 Lunch, Food Court, Hall B", score: 0.0328 },
-  { id: 42, source_file: "faqs.md", source_ref: "FAQ 3", content: "Lunch is included with every pass.", score: 0.0161 },
+  { id: 11, source_file: "agenda.csv", source_ref: "D1-07", content: "12:30 Lunch, Food Court, Hall B", score: 0.0328, similarity: 0.565 },
+  { id: 42, source_file: "faqs.md", source_ref: "FAQ 3", content: "Lunch is included with every pass.", score: 0.0161, similarity: 0.41 },
+];
+
+/** What hybrid_search returns for "Who won the football match last night?" (similarity 0.139). */
+const OFF_TOPIC_ROWS = [
+  { id: 77, source_file: "agenda.csv", source_ref: "D2-09", content: "Startup pitch round 2", score: 0.0303, similarity: 0.139 },
+  { id: 78, source_file: "faqs.md", source_ref: "FAQ 8", content: "The venue is step-free.", score: 0.0161, similarity: 0.102 },
 ];
 
 type SseEvent = { event: string; data: Record<string, unknown> };
@@ -91,14 +99,16 @@ describe("POST /api/chat", () => {
 
     expect(events.map((e) => e.event)).toEqual(["sources", "text", "text", "done"]);
     expect(events[0]?.data.passages).toEqual([
-      { n: 1, file: "agenda.csv", ref: "D1-07", content: ROWS[0]?.content, score: 0.0328 },
-      { n: 2, file: "faqs.md", ref: "FAQ 3", content: ROWS[1]?.content, score: 0.0161 },
+      { n: 1, file: "agenda.csv", ref: "D1-07", content: ROWS[0]?.content, score: 0.0328, similarity: 0.565 },
+      { n: 2, file: "faqs.md", ref: "FAQ 3", content: ROWS[1]?.content, score: 0.0161, similarity: 0.41 },
     ]);
     expect(events.filter((e) => e.event === "text").map((e) => e.data.text).join("")).toBe(
       "Lunch is at the Food Court, Hall B [1].",
     );
     const done = events[3]?.data;
     expect(done).toMatchObject({
+      answer_kind: "llm",
+      top_similarity: 0.565,
       tokens: { input: 900, output: 30 },
       provider: "groq",
       model: "openai/gpt-oss-120b",
@@ -140,6 +150,8 @@ describe("POST /api/chat", () => {
       output_tokens: 30,
       embed_ms: 120,
       error: null,
+      answer_kind: "llm",
+      top_similarity: 0.565,
     });
     for (const key of ["search_ms", "first_token_ms", "total_ms"]) {
       expect(row[key]).toBeTypeOf("number");
@@ -167,32 +179,80 @@ describe("POST /api/chat", () => {
     expect(llm.calls[0]?.messages).toHaveLength(3);
   });
 
-  it("on a Groq 429 sends sources, then a clear rate_limited error event, and logs it", async () => {
+  it.each([
+    ["en", "Where is lunch on day 1?"],
+    ["ar", "أين الغداء في اليوم الأول؟"],
+  ] as const)("on a Groq 429 with no fallback, answers 'busy' in %s and logs it", async (lang, question) => {
     mocks.llm = fakeLlm(
       new LlmError("groq", "rate_limit", "Rate limit reached on requests per day (RPD)", { status: 429 }),
     );
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const events = await ask({ question: "Where is lunch on day 1?" });
+    const events = await ask({ question });
 
-    expect(events.map((e) => e.event)).toEqual(["sources", "error"]);
-    expect(events[1]?.data).toEqual({
-      code: "rate_limited",
-      message: expect.stringMatching(/usage limit/) as unknown,
-    });
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(events[1]?.data.text).toBe(BUSY_ANSWER[lang]);
+    expect(events[2]?.data).toMatchObject({ answer_kind: "busy", provider: "groq" });
     const row = loggedRow();
+    expect(row).toMatchObject({ answer_kind: "busy", provider: "groq", lang });
     expect(row.error).toMatch(/^rate_limited: Rate limit reached/);
-    expect(row.provider).toBe("groq");
     expect(row.total_ms).toBeTypeOf("number");
+    vi.restoreAllMocks();
   });
 
-  it("reports an embedding rate limit as an error event before any sources", async () => {
+  it("answers 'busy' on an embedding rate limit, before any sources", async () => {
     mocks.embedQuery.mockRejectedValue(new EmbedError("voyage", "rate_limit", "voyage: HTTP 429", 429));
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
     const events = await ask({ question: "Where is lunch on day 1?" });
 
-    expect(events.map((e) => e.event)).toEqual(["error"]);
-    expect(events[0]?.data.code).toBe("rate_limited");
+    expect(events.map((e) => e.event)).toEqual(["text", "done"]);
+    expect(events[0]?.data.text).toBe(BUSY_ANSWER.en);
+    expect(loggedRow()).toMatchObject({ answer_kind: "busy" });
     expect(loggedRow().error).toMatch(/^rate_limited: voyage: HTTP 429/);
+    vi.restoreAllMocks();
+  });
+
+  it("logs the provider that actually answered after a fallback", async () => {
+    mocks.llm = fakeLlm([
+      {
+        type: "fallback",
+        from: "groq",
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        reason: "rate_limit",
+        message: "Rate limit reached on requests per day (RPD)",
+      },
+      { type: "text", text: "Lunch is in the Food Court [1]." },
+      { type: "final", inputTokens: 650, outputTokens: 9 },
+    ]);
+
+    const events = await ask({ question: "Where is lunch on day 1?" });
+
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(events[2]?.data).toMatchObject({
+      answer_kind: "llm_fallback",
+      provider: "anthropic",
+      model: "claude-haiku-5-5",
+    });
+    const row = loggedRow();
+    expect(row).toMatchObject({
+      answer_kind: "llm_fallback",
+      provider: "anthropic",
+      model: "claude-haiku-5-5",
+      output_tokens: 9,
+    });
+    expect(row.error).toMatch(/^fallback: groq rate_limit: Rate limit reached/);
+  });
+
+  it("answers in the visitor's language when an error event is sent", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const events = await ask({ question: "أين الغداء؟" });
+
+    expect(events[0]?.data).toEqual({ code: "search_failed", message: expect.stringMatching(/البحث/) as unknown });
+    vi.restoreAllMocks();
   });
 
   it("reports a search failure as search_failed", async () => {
@@ -203,6 +263,71 @@ describe("POST /api/chat", () => {
     expect(events.map((e) => e.event)).toEqual(["error"]);
     expect(events[0]?.data.code).toBe("search_failed");
     expect(loggedRow().error).toMatch(/^search_failed: hybrid_search failed/);
+  });
+
+  describe("low-score guard", () => {
+    it.each([
+      ["en", "Who won the football match last night?"],
+      ["ar", "من فاز في مباراة كرة القدم أمس؟"],
+    ] as const)("skips the LLM and gives the Help Desk answer in %s", async (lang, question) => {
+      mocks.rpc.mockResolvedValue({ data: OFF_TOPIC_ROWS, error: null });
+
+      const events = await ask({ question });
+
+      expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+      expect(events[0]?.data.passages).toEqual([]);
+      expect(events[1]?.data.text).toBe(HELP_DESK_ANSWER[lang]);
+      expect(events[2]?.data).toMatchObject({
+        answer_kind: "help_desk",
+        top_similarity: 0.139,
+        provider: null,
+        model: null,
+        tokens: { input: null, output: null },
+      });
+      expect((mocks.llm as ReturnType<typeof fakeLlm>).calls).toHaveLength(0);
+      expect(loggedRow()).toMatchObject({
+        lang,
+        answer_kind: "help_desk",
+        top_similarity: 0.139,
+        provider: null,
+        model: null,
+        error: null,
+      });
+    });
+
+    it("gives the Help Desk answer when search finds nothing", async () => {
+      mocks.rpc.mockResolvedValue({ data: [], error: null });
+
+      const events = await ask({ question: "Where is lunch on day 1?" });
+
+      expect(events[1]?.data.text).toBe(HELP_DESK_ANSWER.en);
+      expect(loggedRow()).toMatchObject({ answer_kind: "help_desk", top_similarity: null });
+    });
+
+    it("calls the LLM when the best passage is exactly at the threshold", async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ...OFF_TOPIC_ROWS[0], similarity: MIN_TOP_SIMILARITY }],
+        error: null,
+      });
+
+      const events = await ask({ question: "Can you recommend a hotel nearby?" });
+
+      expect(events.at(-1)?.data.answer_kind).toBe("llm");
+      expect((mocks.llm as ReturnType<typeof fakeLlm>).calls).toHaveLength(1);
+    });
+
+    it("puts the I-don't-know rule with the exact Help Desk sentence in the prompt", async () => {
+      await ask({ question: "أين الغداء في اليوم الأول؟" });
+      const system = (mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system ?? "";
+      expect(system).toContain(HELP_DESK_ANSWER.ar);
+      expect(system).toMatch(/Never guess .*time, price, name, room/);
+    });
+  });
+
+  it("follows the question's language, not the UI toggle", async () => {
+    await ask({ question: "Where is lunch on day 1?", lang: "ar" });
+    expect((mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system).toMatch(/Answer in English/);
+    expect(loggedRow().lang).toBe("en");
   });
 
   it("still finishes the answer when the log insert fails", async () => {

@@ -17,7 +17,7 @@
 - [x] M2 Data and schema
 - [x] M3 Ingestion
 - [x] M4 Hybrid search and first answer
-- [ ] M5 Answer rules and provider switch
+- [x] M5 Answer rules and provider switch
 - [ ] M6 Chat screen
 - [ ] M7 Search tools
 - [ ] M8 Booking

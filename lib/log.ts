@@ -3,6 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Lang } from "@/lib/lang";
 import { getSupabase } from "@/lib/supabase";
 
+/**
+ * What produced the answer (migration 0004):
+ * llm (primary model), llm_fallback (the other provider, after a quota or billing
+ * error), help_desk (low-score guard, no LLM call), busy (every usable service at its limit).
+ */
+export type AnswerKind = "llm" | "llm_fallback" | "help_desk" | "busy";
+
 /** One request_log row. No audio, no transcript text, no IP (CLAUDE.md). */
 export type RequestLogRow = {
   lang: Lang | null;
@@ -17,6 +24,9 @@ export type RequestLogRow = {
   total_ms: number | null;
   first_audio_ms?: number | null;
   tool_calls?: string[];
+  answer_kind?: AnswerKind | null;
+  /** Best question-to-passage cosine similarity; what the low-score guard compared. */
+  top_similarity?: number | null;
   /** A short error code and message; never the visitor's question. */
   error: string | null;
 };

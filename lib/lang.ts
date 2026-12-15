@@ -1,12 +1,47 @@
 /**
- * Minimal language check for M4: Arabic script means Arabic, anything else
- * English. M5 extends this file and adds tests/lang.test.ts.
+ * Language detection for questions. The answer follows the language of the
+ * question, not the UI toggle (CLAUDE.md); the toggle is only the fallback for
+ * text with no words at all (e.g. "D1-09").
+ *
+ * A question is Arabic when its first word is Arabic, or when at least half of
+ * its words are. Spoken questions start with the question word (وين، أين، متى
+ * / Where, What), while names of halls, brands and talks are often in Latin
+ * script. So "وين Main Stage" and "أين جناح Kiosklab؟" are Arabic, and
+ * "Where is the prayer room (غرفة الصلاة)?" is English. Words are counted, not
+ * letters, so one long brand name does not outweigh the question.
+ * Other Arabic-script languages (Persian, Urdu) count as Arabic.
  */
 
 export type Lang = "en" | "ar";
 
-const ARABIC_SCRIPT = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+export const LANGS: readonly Lang[] = ["en", "ar"];
 
-export function detectLang(text: string): Lang {
-  return ARABIC_SCRIPT.test(text) ? "ar" : "en";
+const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
+const OTHER_LETTER = /(?=\p{L})\P{Script=Arabic}/u;
+const DIGIT = /\p{Nd}/u;
+
+/** True if the text has at least one Arabic-script letter (Arabic-Indic digits do not count). */
+export function hasArabicScript(text: string): boolean {
+  return ARABIC_LETTER.test(text);
+}
+
+export function detectLang(text: string, fallback: Lang = "en"): Lang {
+  let arabic = 0;
+  let other = 0;
+  let first: Lang | null = null;
+  for (const word of text.split(/\s+/)) {
+    // Session ids and booth codes (D1-09, SA02) say nothing about the language.
+    if (DIGIT.test(word)) continue;
+    if (ARABIC_LETTER.test(word)) arabic += 1;
+    else if (OTHER_LETTER.test(word)) other += 1;
+    else continue; // digits, punctuation
+    first ??= arabic > 0 ? "ar" : "en";
+  }
+  if (first === null) return fallback;
+  return first === "ar" || arabic >= other ? "ar" : "en";
+}
+
+/** The `dir` attribute for a whole screen in this language. */
+export function dirFor(lang: Lang): "rtl" | "ltr" {
+  return lang === "ar" ? "rtl" : "ltr";
 }

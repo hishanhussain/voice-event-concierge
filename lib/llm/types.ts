@@ -25,7 +25,19 @@ export type LlmFinalEvent = {
   inputTokens: number | null;
   outputTokens: number | null;
 };
-export type LlmEvent = LlmTextEvent | LlmFinalEvent;
+/**
+ * The primary provider hit a quota or billing error before any text, and the
+ * rest of the stream comes from `provider` instead (see lib/llm/provider.ts).
+ */
+export type LlmFallbackEvent = {
+  type: "fallback";
+  from: LlmProviderName;
+  provider: LlmProviderName;
+  model: string;
+  reason: LlmErrorKind;
+  message: string;
+};
+export type LlmEvent = LlmTextEvent | LlmFinalEvent | LlmFallbackEvent;
 
 export interface LlmProvider {
   readonly name: LlmProviderName;

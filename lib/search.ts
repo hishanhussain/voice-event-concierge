@@ -6,6 +6,27 @@ import { getSupabase } from "@/lib/supabase";
 /** How many passages go to the LLM (CLAUDE.md). */
 export const PASSAGE_COUNT = 6;
 
+/**
+ * The low-score guard: when no passage reaches this cosine similarity, the
+ * question is about something the data does not cover, so the chat route skips
+ * the LLM and gives the fixed Help Desk answer.
+ *
+ * Why similarity and not the fused score: RRF depends only on rank, so the top
+ * fused score is always between 1/61 and 2/61, for good and bad questions alike.
+ *
+ * Tuned on 15 Dec 2026 with voyage-4 on 34 questions (12 + 10 answerable,
+ * 7 + 5 off-topic, EN + AR). Answerable questions scored 0.336 (a speaker's name)
+ * to 0.654. Off-topic questions far from the data (poem, football, weather,
+ * capital of France) scored 0.111 to 0.287. Off-topic questions that share
+ * words with the data (hotel, ATM, dog) scored 0.381 to 0.426, inside the
+ * answerable range, so they are left to the prompt's "I don't know" rule.
+ * The guard is set below every answerable score: a wrong "I don't know" costs
+ * more than one LLM call. Retune from request_log.top_similarity, and after any
+ * change of embedding model (bge-m3 scores run higher, so 0.30 rarely fires
+ * there, which is the safe direction).
+ */
+export const MIN_TOP_SIMILARITY = 0.3;
+
 /** A search hit numbered 1..n; `n` is the number the model cites as [n]. */
 export type Passage = {
   n: number;
@@ -13,8 +34,10 @@ export type Passage = {
   sourceFile: string;
   sourceRef: string;
   content: string;
-  /** Reciprocal rank fusion score (k = 60). */
+  /** Reciprocal rank fusion score (k = 60). Orders the passages. */
   score: number;
+  /** Cosine similarity between the question and this passage. Feeds the guard. */
+  similarity: number;
 };
 
 const rowSchema = z.object({
@@ -23,6 +46,7 @@ const rowSchema = z.object({
   source_ref: z.string(),
   content: z.string(),
   score: z.coerce.number(),
+  similarity: z.coerce.number(),
 });
 
 export class SearchError extends Error {
@@ -61,5 +85,18 @@ export async function searchPassages(
     sourceRef: row.source_ref,
     content: row.content,
     score: row.score,
+    similarity: row.similarity,
   }));
+}
+
+/** The best similarity among the passages, or null when there are none. */
+export function topSimilarity(passages: Passage[]): number | null {
+  if (passages.length === 0) return null;
+  return Math.max(...passages.map((p) => p.similarity));
+}
+
+/** True when the LLM should be skipped for the fixed Help Desk answer. */
+export function isBelowGuard(passages: Passage[], min = MIN_TOP_SIMILARITY): boolean {
+  const top = topSimilarity(passages);
+  return top === null || top < min;
 }
