@@ -45,3 +45,4 @@ next-env.d.ts
 # python (ingest/, eval/)
 __pycache__/
 .venv/
+.pytest_cache/
