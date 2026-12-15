@@ -32,7 +32,8 @@ def test_voyage_retries_429_then_succeeds():
         calls.append(request)
         if len(calls) < 3:
             return httpx.Response(429, headers={"retry-after": "5"},
-                                  text="reduced rate limits until you add a payment method")
+                                  text="You have not yet added your payment method in the billing page and will have "
+                                       "reduced rate limits of 3 RPM and 10K TPM.")
         return voyage_ok(request)
 
     emb = VoyageEmbedder("k", client=httpx.Client(transport=httpx.MockTransport(handler)),
@@ -90,3 +91,15 @@ def test_wrong_dimension_rejected():
     emb = CloudflareEmbedder("acct", "tok", client=httpx.Client(transport=httpx.MockTransport(handler)))
     with pytest.raises(EmbedError, match="1024"):
         emb.embed_documents(["a"])
+
+
+def test_atlas_key_uses_atlas_host():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return voyage_ok(request)
+
+    for key in ("al-abc", "pa-abc"):
+        VoyageEmbedder(key, client=httpx.Client(transport=httpx.MockTransport(handler))).embed_documents(["a"])
+    assert seen == ["https://ai.mongodb.com/v1/embeddings", "https://api.voyageai.com/v1/embeddings"]

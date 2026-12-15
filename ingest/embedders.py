@@ -21,6 +21,12 @@ import httpx
 EMBED_DIM = 1024
 
 VOYAGE_URL = "https://api.voyageai.com/v1/embeddings"
+# Keys created in MongoDB Atlas ("al-...") only work on the Atlas host; same body and response.
+ATLAS_VOYAGE_URL = "https://ai.mongodb.com/v1/embeddings"
+
+
+def voyage_url_for(api_key: str) -> str:
+    return ATLAS_VOYAGE_URL if api_key.startswith("al-") else VOYAGE_URL
 CLOUDFLARE_MODEL = "@cf/baai/bge-m3"
 
 # A plan-level or account-level refusal, not a burst limit: stop, tell the developer.
@@ -28,7 +34,8 @@ BILLING_STATUS = {402}
 # 401/403 bodies that mean "pay first".
 BILLING_WORDS = ("billing", "payment", "insufficient", "credit", "quota")
 # 429 bodies that mean the free allowance is used up (as opposed to "slow down").
-# Voyage's card-less 429 mentions "payment method" but is only a rate limit, so it is retried.
+# Voyage's card-less 429 ("reduced rate limits of 3 RPM and 10K TPM ... add a payment
+# method in the billing page") is only a rate limit, so any 429 saying "rate limit" is retried.
 QUOTA_WORDS = ("allocation", "neurons", "exhausted", "quota exceeded", "insufficient", "free tokens")
 
 
@@ -61,13 +68,15 @@ def _is_billing_error(resp: httpx.Response) -> bool:
     if resp.status_code in (401, 403):
         return any(word in body for word in BILLING_WORDS)
     if resp.status_code == 429:
+        if "rate limit" in body:  # "slow down", even when it mentions billing or a payment method
+            return False
         return any(word in body for word in QUOTA_WORDS)
     return False
 
 
 @dataclass
 class RetryPolicy:
-    max_attempts: int = 6
+    max_attempts: int = 8  # 2+4+8+16+32+60+60 s: rides out a per-minute window
     base_delay: float = 2.0
     max_delay: float = 60.0
     sleep: Callable[[float], None] = field(default=time.sleep)
@@ -156,6 +165,7 @@ class VoyageEmbedder:
         if not api_key:
             raise EmbedError("VOYAGE_API_KEY is not set")
         self.model = model
+        self._url = voyage_url_for(api_key)
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._client = client or httpx.Client(timeout=60)
         self._policy = policy or RetryPolicy()
@@ -165,7 +175,7 @@ class VoyageEmbedder:
         tokens = 0
         for batch in _batches(texts, self.MAX_BATCH_ITEMS, self.MAX_BATCH_TOKENS):
             resp = post_with_backoff(
-                self._client, VOYAGE_URL,
+                self._client, self._url,
                 json={"input": batch, "model": self.model, "input_type": "document",
                       "output_dimension": EMBED_DIM},
                 headers=self._headers, policy=self._policy, label="Voyage",
