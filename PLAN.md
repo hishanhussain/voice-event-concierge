@@ -18,7 +18,7 @@
 - [x] M3 Ingestion
 - [x] M4 Hybrid search and first answer
 - [x] M5 Answer rules and provider switch
-- [ ] M6 Chat screen
+- [x] M6 Chat screen
 - [ ] M7 Search tools
 - [ ] M8 Booking
 - [ ] M9 Voice in

@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnswerView, type Turn } from "@/components/AnswerView";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { SourceCard } from "@/components/SourceCard";
+import { SuggestedQuestions } from "@/components/SuggestedQuestions";
+import { detectLang, dirFor, type Lang } from "@/lib/lang";
+import { readChatStream } from "@/lib/stream";
+import { UI_TEXT } from "@/lib/ui-text";
+
+/** Same caps as /api/chat (CLAUDE.md). */
+const MAX_QUESTION_CHARS = 500;
+const MAX_HISTORY_TURNS = 3; // 3 questions + 3 answers = the route's 6-message limit
+const MAX_HISTORY_CHARS = 2_000;
+
+type HistoryMessage = { role: "user" | "assistant"; content: string };
+
+/** Earlier answered turns, so follow-ups like "and where is it?" work. */
+function buildHistory(turns: Turn[]): HistoryMessage[] {
+  return turns
+    .filter((t) => t.status === "done" && (t.answerKind === "llm" || t.answerKind === "llm_fallback"))
+    .slice(-MAX_HISTORY_TURNS)
+    .flatMap((t): HistoryMessage[] => [
+      { role: "user", content: t.question },
+      { role: "assistant", content: t.answer.slice(0, MAX_HISTORY_CHARS) },
+    ]);
+}
+
+/**
+ * The kiosk screen: header with language toggle, the conversation, suggested
+ * questions and a text box. Portrait screens (1080x1920) stack the
+ * suggestions under the conversation; landscape laptops put them in a side
+ * column. Voice (M9, M10) plugs in here later.
+ */
+export function Kiosk() {
+  const [uiLang, setUiLang] = useState<Lang>("en");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const [openSource, setOpenSource] = useState<{ turnId: number; n: number } | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const nextId = useRef(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const t = UI_TEXT[uiLang];
+  const tooLong = draft.trim().length > MAX_QUESTION_CHARS;
+
+  // The whole document follows the UI language, so scrollbars, the dialog
+  // and any text outside the kiosk root get the right direction too.
+  useEffect(() => {
+    document.documentElement.lang = uiLang;
+    document.documentElement.dir = dirFor(uiLang);
+  }, [uiLang]);
+
+  // Follow the streaming answer, unless the visitor scrolled up to read.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+  }, [turns]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (openSource && !dialog.open) dialog.showModal();
+    if (!openSource && dialog.open) dialog.close();
+  }, [openSource]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  function update(id: number, change: (turn: Turn) => Turn) {
+    setTurns((prev) => prev.map((turn) => (turn.id === id ? change(turn) : turn)));
+  }
+
+  async function ask(raw: string) {
+    const question = raw.trim();
+    if (question === "" || question.length > MAX_QUESTION_CHARS) return;
+
+    // A new question interrupts one still streaming: keep what it said so far.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const id = nextId.current++;
+    const lang = detectLang(question, uiLang);
+    const text = UI_TEXT[lang];
+    const history = buildHistory(turns);
+    stickToBottom.current = true;
+    setDraft("");
+    setTurns((prev) => [
+      ...prev
+        .map((turn): Turn =>
+          turn.status === "searching" || turn.status === "answering" ? { ...turn, status: "done" } : turn,
+        )
+        .filter((turn) => turn.status !== "done" || turn.answer !== "" || turn.answerKind !== undefined),
+      { id, question, lang, status: "searching", answer: "", sources: [] },
+    ]);
+
+    const fail = (error: string) => update(id, (turn) => ({ ...turn, status: "error", error }));
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, lang: uiLang, history }),
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) {
+        fail(text.requestError);
+        return;
+      }
+      let finished = false;
+      for await (const event of readChatStream(res.body)) {
+        switch (event.type) {
+          case "sources":
+            update(id, (turn) => ({ ...turn, status: "answering", sources: event.data.passages }));
+            break;
+          case "text":
+            update(id, (turn) => ({ ...turn, status: "answering", answer: turn.answer + event.data.text }));
+            break;
+          case "done":
+            finished = true;
+            update(id, (turn) => ({ ...turn, status: "done", answerKind: event.data.answer_kind }));
+            break;
+          case "error":
+            finished = true;
+            fail(event.data.message);
+            break;
+        }
+      }
+      if (!finished && !controller.signal.aborted) fail(text.cutOff);
+    } catch {
+      if (!controller.signal.aborted) fail(text.networkError);
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  }
+
+  function retry(turn: Turn) {
+    setTurns((prev) => prev.filter((x) => x.id !== turn.id));
+    void ask(turn.question);
+  }
+
+  function startOver() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setTurns([]);
+    setDraft("");
+    setOpenSource(null);
+  }
+
+  const openTurn = openSource ? turns.find((x) => x.id === openSource.turnId) : undefined;
+  const openPassage = openTurn?.sources.find((p) => p.n === openSource?.n);
+
+  return (
+    <div
+      lang={uiLang}
+      dir={dirFor(uiLang)}
+      className="flex h-dvh w-full flex-col overflow-hidden bg-[#f7f3ec] text-stone-900"
+    >
+      <header className="flex items-center justify-between gap-4 border-b border-stone-200 bg-white/70 px-6 py-3">
+        <div className="flex min-w-0 flex-col">
+          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800">{t.concierge}</p>
+          <h1 className="text-2xl font-semibold leading-tight">{t.eventName}</h1>
+          <p className="text-base text-stone-600">{t.eventDates}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {turns.length > 0 && (
+            <button
+              type="button"
+              onClick={startOver}
+              className="min-h-14 rounded-full px-5 text-lg font-semibold text-stone-700 transition-colors hover:bg-stone-200 active:bg-stone-300 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              {t.startOver}
+            </button>
+          )}
+          <LanguageToggle lang={uiLang} onChange={setUiLang} />
+        </div>
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] landscape:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] landscape:grid-rows-1">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+          className="min-h-0 overflow-y-auto overscroll-contain px-6 py-6"
+        >
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+            {turns.length === 0 ? (
+              <section className="flex flex-col gap-4 py-8 portrait:py-24">
+                <h2 className="text-4xl font-semibold leading-tight">{t.welcomeTitle}</h2>
+                <p className="max-w-2xl text-xl leading-relaxed text-stone-600">{t.welcomeBody}</p>
+              </section>
+            ) : (
+              turns.map((turn) => (
+                <AnswerView
+                  key={turn.id}
+                  turn={turn}
+                  uiLang={uiLang}
+                  onOpenSource={(n) => setOpenSource({ turnId: turn.id, n })}
+                  onRetry={() => retry(turn)}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+        <aside className="min-h-0 overflow-y-auto border-t border-stone-200 px-6 py-4 landscape:border-s landscape:border-t-0">
+          <SuggestedQuestions lang={uiLang} onAsk={(q) => void ask(q)} />
+        </aside>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(draft);
+        }}
+        className="flex flex-col gap-2 border-t border-stone-200 bg-white px-6 py-4"
+      >
+        <div className="flex gap-3">
+          <label htmlFor="question" className="sr-only">
+            {t.inputLabel}
+          </label>
+          <input
+            id="question"
+            type="text"
+            dir="auto"
+            autoComplete="off"
+            enterKeyHint="send"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={t.inputPlaceholder}
+            aria-invalid={tooLong}
+            aria-describedby={tooLong ? "question-error" : undefined}
+            className="min-h-14 min-w-0 flex-1 rounded-full border-2 border-stone-300 bg-white px-6 text-xl placeholder:text-stone-400 focus:border-teal-700 focus:outline-none aria-invalid:border-amber-700"
+          />
+          <button
+            type="submit"
+            disabled={draft.trim() === "" || tooLong}
+            className="min-h-14 shrink-0 rounded-full bg-teal-800 px-8 text-xl font-semibold text-white transition-colors hover:bg-teal-900 active:bg-teal-950 disabled:bg-stone-300 disabled:text-stone-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            {t.send}
+          </button>
+        </div>
+        {tooLong && (
+          <p id="question-error" className="px-6 text-base text-amber-800">
+            {t.tooLong(MAX_QUESTION_CHARS)}
+          </p>
+        )}
+      </form>
+
+      <dialog
+        ref={dialogRef}
+        lang={uiLang}
+        dir={dirFor(uiLang)}
+        onClose={() => setOpenSource(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setOpenSource(null); // tap on the backdrop
+        }}
+        className="m-auto max-h-[85dvh] w-[min(46rem,calc(100vw-2rem))] rounded-3xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-stone-950/50"
+      >
+        {openPassage && (
+          <div className="flex flex-col gap-6 p-6">
+            <SourceCard passage={openPassage} lang={uiLang} />
+            <button
+              type="button"
+              onClick={() => setOpenSource(null)}
+              className="min-h-14 self-end rounded-full bg-teal-800 px-8 text-lg font-semibold text-white active:bg-teal-950 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              {t.close}
+            </button>
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}

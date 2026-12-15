@@ -1,0 +1,94 @@
+import type { Lang } from "@/lib/lang";
+
+/**
+ * Every piece of kiosk UI text, in both languages. Answers come from the
+ * server; this is only the screen around them.
+ */
+export const UI_TEXT = {
+  en: {
+    eventName: "Dunebridge Tech Summit 2027",
+    eventDates: "17–18 March 2027 · Gulf Standard Time",
+    concierge: "Concierge",
+    switchLanguage: "العربية",
+    switchLanguageLabel: "التبديل إلى العربية",
+    startOver: "Start over",
+    welcomeTitle: "How can I help you today?",
+    welcomeBody: "Ask about sessions, speakers, exhibitors, rooms or services. Tap a suggested question or type your own.",
+    suggestionsTitle: "Try asking",
+    inputPlaceholder: "Type your question…",
+    inputLabel: "Your question",
+    send: "Ask",
+    searching: "Searching the event guide…",
+    writing: "Writing the answer…",
+    sources: "Sources",
+    openSource: (n: number) => `Open source ${n}`,
+    close: "Close",
+    tryAgain: "Try again",
+    networkError: "I can't reach the concierge service right now. Please try again, or ask the Help Desk in the Entrance 1 lobby.",
+    cutOff: "The answer was cut off. Please try again.",
+    requestError: "Sorry, something went wrong with that question. Please try again.",
+    tooLong: (max: number) => `Please keep your question under ${max} characters.`,
+    you: "You asked",
+  },
+  ar: {
+    eventName: "قمة ديونبريدج للتقنية 2027",
+    eventDates: "17 و18 مارس 2027 · توقيت الخليج",
+    concierge: "المساعد",
+    switchLanguage: "English",
+    switchLanguageLabel: "Switch to English",
+    startOver: "ابدأ من جديد",
+    welcomeTitle: "كيف يمكنني مساعدتك اليوم؟",
+    welcomeBody: "اسأل عن الجلسات أو المتحدثين أو العارضين أو القاعات أو الخدمات. اختر سؤالًا مقترحًا أو اكتب سؤالك.",
+    suggestionsTitle: "جرّب أن تسأل",
+    inputPlaceholder: "اكتب سؤالك…",
+    inputLabel: "سؤالك",
+    send: "اسأل",
+    searching: "أبحث في دليل الفعالية…",
+    writing: "أكتب الإجابة…",
+    sources: "المصادر",
+    openSource: (n: number) => `افتح المصدر ${n}`,
+    close: "إغلاق",
+    tryAgain: "حاول مرة أخرى",
+    networkError: "لا يمكنني الوصول إلى خدمة المساعد الآن. يرجى المحاولة مرة أخرى أو السؤال في مكتب المساعدة في ردهة المدخل 1.",
+    cutOff: "انقطعت الإجابة. يرجى المحاولة مرة أخرى.",
+    requestError: "عذرًا، حدث خطأ في هذا السؤال. يرجى المحاولة مرة أخرى.",
+    tooLong: (max: number) => `يرجى ألا يزيد سؤالك عن ${max} حرف.`,
+    you: "سألت",
+  },
+} satisfies Record<Lang, unknown>;
+
+export type UiText = (typeof UI_TEXT)["en"];
+
+/**
+ * Six suggested questions per language. Each one is answerable from data/
+ * (the expected answer is noted), and between them they cover the agenda,
+ * exhibitors, FAQs and venue guide. The Arabic set includes a time range and
+ * a booth code, for the right-to-left check in PLAN.md M6.
+ */
+export const SUGGESTED_QUESTIONS: Record<Lang, readonly string[]> = {
+  en: [
+    "Where is lunch on day 1?", // Food Court, Hall B, 12:30-13:30 (D1-07)
+    "When does the opening keynote start?", // 09:00, Main Stage (D1-01)
+    "How much is parking?", // P1, AED 30 a day, free for VIP (FAQ)
+    "Which booth is Tessera Robotics at?", // Hall A, A04 (E04)
+    "How do I join a workshop?", // Standard or VIP, register in the app (FAQ)
+    "Where are the prayer rooms?", // Hall B ground floor, near Entrance 2 (FAQ)
+  ],
+  ar: [
+    "متى وأين الغداء في اليوم الأول؟", // 12:30-13:30, Food Court (D1-07)
+    "أين جناح Lumen Displays؟", // Hall B, B04 (E14)
+    "أين غرفة الصلاة؟", // Hall B ground floor, near Entrance 2 (FAQ)
+    "أين يمكنني ركن سيارتي؟", // P1, AED 30 a day (FAQ)
+    "متى تفتح الأبواب يوم 17 مارس؟", // 08:00-19:00 (FAQ)
+    "كم سعر التذكرة العادية وماذا تشمل؟", // AED 750 (FAQ)
+  ],
+};
+
+/** Friendly names for the data files, shown on source chips and cards. */
+export const SOURCE_FILE_NAMES: Record<string, Record<Lang, string>> = {
+  "agenda.csv": { en: "Agenda", ar: "جدول الفعالية" },
+  "speakers.md": { en: "Speakers", ar: "المتحدثون" },
+  "exhibitors.csv": { en: "Exhibitors", ar: "العارضون" },
+  "faqs.md": { en: "FAQ", ar: "الأسئلة الشائعة" },
+  "venue-guide.pdf": { en: "Venue guide", ar: "دليل المكان" },
+};
