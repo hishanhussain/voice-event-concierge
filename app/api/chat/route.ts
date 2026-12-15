@@ -15,7 +15,8 @@ import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/li
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
 import { isBelowGuard, searchPassages, topSimilarity, type Passage } from "@/lib/search";
 import { getSupabase } from "@/lib/supabase";
-import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS, runToolCall, TOOL_SPECS } from "@/lib/tools";
+import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS, runToolCall, TOOL_SPECS, type ToolOutcome } from "@/lib/tools";
+import { proposeBooking } from "@/lib/tools/proposeBooking";
 import type { ToolSource } from "@/lib/tools/types";
 
 /**
@@ -24,6 +25,9 @@ import type { ToolSource } from "@/lib/tools/types";
  * Answers with a server-sent event stream:
  *   event: sources  { passages: [{ n, file, ref, content, score, similarity }] }
  *   event: text     { text }                         (zero or more)
+ *   event: booking_proposal    { proposal_id, session_id, title, day, date, start_time,
+ *                                end_time, room, seat_limit, seats_left, expires_in_s }
+ *   event: booking_unavailable { session_id, title, ..., reason: "full" | "not_needed" }
  *   event: done     { answer_kind, top_similarity, timings, tokens, provider, model, tool_calls }
  *   event: error    { code, message }                (on failure, last)
  *
@@ -32,6 +36,11 @@ import type { ToolSource } from "@/lib/tools/types";
  * tool result item becomes a numbered source after the search passages, and a
  * new `sources` event carries the whole list again (it replaces the earlier
  * one). Tool sources have score and similarity null. `tokens` add up every round.
+ *
+ * Booking: propose_booking saves a pending proposal (it cannot book) and this
+ * route sends it to the screen as `booking_proposal`, or `booking_unavailable`
+ * when the session is full or needs no booking. At most one booking card per
+ * question. The route never writes `bookings`; only /api/bookings/confirm does.
  *
  * answer_kind says where the text came from:
  *   llm           the primary model answered from the passages
@@ -264,6 +273,24 @@ export async function POST(request: Request): Promise<Response> {
         const toolCalls = log.tool_calls ?? [];
         let answered = "";
         let forceFinal = false;
+        let bookingShown = false;
+
+        const runCall = async (call: ToolCall, i: number): Promise<ToolOutcome> => {
+          if (i >= MAX_CALLS_PER_ROUND) {
+            return { ok: false, name: call.name, error: `At most ${MAX_CALLS_PER_ROUND} tool calls per turn.` };
+          }
+          if (call.name === proposeBooking.name && bookingShown) {
+            return { ok: false, name: call.name, error: "A booking card is already on screen. Only one per question." };
+          }
+          const outcome = await runToolCall(call, toolCtx);
+          const booking = outcome.ok ? outcome.result.booking : undefined;
+          if (booking) {
+            bookingShown = true;
+            if (booking.kind === "proposal") send("booking_proposal", booking.proposal);
+            else send("booking_unavailable", booking.info);
+          }
+          return outcome;
+        };
 
         for (let round = 0; ; round++) {
           // After MAX_TOOL_ROUNDS rounds of tools, the next call must answer.
@@ -311,10 +338,7 @@ export async function POST(request: Request): Promise<Response> {
           const before = sources.length;
           for (const [i, call] of calls.entries()) {
             toolCalls.push(call.name.slice(0, 40));
-            const outcome =
-              i < MAX_CALLS_PER_ROUND
-                ? await runToolCall(call, toolCtx)
-                : { ok: false as const, name: call.name, error: `At most ${MAX_CALLS_PER_ROUND} tool calls per turn.` };
+            const outcome = await runCall(call, i);
             const content = outcome.ok
               ? formatToolResult({ ok: true, passages: addSources(outcome.result.sources), note: outcome.result.note })
               : formatToolResult(outcome);

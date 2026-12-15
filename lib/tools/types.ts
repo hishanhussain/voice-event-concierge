@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
+import type { BookingProposal, BookingUnavailable } from "@/lib/booking";
 
 /**
  * One item a tool found. The chat route numbers each one as a source, sends it
@@ -13,6 +14,11 @@ export type ToolResult = {
   sources: ToolSource[];
   /** A line for the model, e.g. "No sessions match" or "Showing the first 10 of 14". */
   note?: string;
+  /**
+   * propose_booking only: what to put on screen. The chat route sends it as a
+   * `booking_proposal` or `booking_unavailable` event; the model sees only the note.
+   */
+  booking?: { kind: "proposal"; proposal: BookingProposal } | { kind: "unavailable"; info: BookingUnavailable };
 };
 
 export type ToolContext = {

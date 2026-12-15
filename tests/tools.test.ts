@@ -377,8 +377,8 @@ describe("tool registry", () => {
     vi.restoreAllMocks();
   });
 
-  it("offers exactly the three read-only tools, with JSON Schemas both providers accept", () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(["find_sessions", "find_exhibitor", "get_directions"]);
+  it("offers the three read-only tools and propose_booking, with JSON Schemas both providers accept", () => {
+    expect(TOOLS.map((t) => t.name)).toEqual(["find_sessions", "find_exhibitor", "get_directions", "propose_booking"]);
     for (const spec of TOOL_SPECS) {
       expect(spec.parameters.type).toBe("object");
       expect(spec.parameters).not.toHaveProperty("$schema");
@@ -424,9 +424,9 @@ describe("tool registry", () => {
     expect(!out.ok && out.error).toMatch(/Invalid input: to/);
   });
 
-  it("rejects an unknown tool, including the booking tool that does not exist yet", async () => {
-    const out = await runToolCall({ id: "c1", name: "propose_booking", input: { session_id: "D1-09" } }, ctx);
-    expect(out).toEqual({ ok: false, name: "propose_booking", error: 'Unknown tool "propose_booking".' });
+  it("rejects an unknown tool, such as a made-up confirm_booking: the model cannot book", async () => {
+    const out = await runToolCall({ id: "c1", name: "confirm_booking", input: { proposal_id: "x" } }, ctx);
+    expect(out).toEqual({ ok: false, name: "confirm_booking", error: 'Unknown tool "confirm_booking".' });
   });
 
   it("turns a failed lookup into an error result instead of throwing", async () => {

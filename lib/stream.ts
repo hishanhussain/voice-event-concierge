@@ -1,8 +1,8 @@
 /**
  * Client-side parsing for /api/chat. Two jobs:
  *
- * 1. Read the server-sent event stream into typed events (sources, text, done,
- *    error). Network chunks can split an event, a line or even a UTF-8
+ * 1. Read the server-sent event stream into typed events (sources, text,
+ *    booking_proposal, booking_unavailable, done, error). Network chunks can split an event, a line or even a UTF-8
  *    character anywhere, so the parser buffers until a blank line ends an event.
  * 2. Split answer text into segments for display: plain text, [n] citation
  *    markers (shown as source chips) and left-to-right runs such as "13:30",
@@ -12,6 +12,7 @@
  * No React and no server imports: this runs in the browser and in Vitest.
  */
 import { z } from "zod";
+import { bookingProposalSchema, bookingUnavailableSchema } from "@/lib/booking";
 
 // ---------------------------------------------------------------------------
 // Chat events (mirrors app/api/chat/route.ts)
@@ -35,6 +36,8 @@ const nullableNumber = z.number().nullable();
 const eventSchemas = {
   sources: z.object({ passages: z.array(sourcePassageSchema) }),
   text: z.object({ text: z.string() }),
+  booking_proposal: bookingProposalSchema,
+  booking_unavailable: bookingUnavailableSchema,
   done: z.object({
     answer_kind: z.enum(ANSWER_KINDS),
     top_similarity: nullableNumber,
