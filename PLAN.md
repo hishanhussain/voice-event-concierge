@@ -122,30 +122,52 @@ Read CLAUDE.md and PLAN.md. We are on M3 Ingestion. Build the Python ingest in i
 
 ## M4 Hybrid search and first answer
 
-**Before you start:** create the **Anthropic Console** account and claim the one-time $5 credit (it needs a mobile number). Do **not** add a card. Its expiry clock starts now, which is why it waits until this milestone.
+**Changed 15 Dec:** this account has no free Anthropic credit, so Groq's free model is the live LLM. The provider switch moves here from M5, and Claude Haiku stays in the code as an option you can turn on later.
 
-**Goal:** `/api/chat` answers a typed question with cited sources, streamed.
+**Before you start:** in `.env.local`, set `LLM_PROVIDER=groq` and check `GROQ_API_KEY` and `GROQ_LLM_MODEL=openai/gpt-oss-120b`. No Anthropic account or card is needed.
+
+**Goal:** `/api/chat` answers a typed question with cited sources, streamed, using Groq.
 
 **Tasks**
-- `lib/embed/provider.ts` with `embedQuery(text)` (Voyage `input_type="query"`, or Cloudflare), timed.
+- `lib/embed/provider.ts` with `embedQuery(text)` (Voyage `input_type="query"` through `VOYAGE_BASE_URL`, or Cloudflare), timed.
 - `lib/search.ts`: calls `hybrid_search`, returns the top 6 passages with their numbers.
 - `lib/llm/prompts.ts`: the system prompt (concierge role, answer only from the numbered passages, cite with `[n]`, answer in the question's language, short spoken-style sentences, max about 80 words unless asked for a list).
-- `lib/llm/anthropic.ts`: streaming call to `claude-haiku-5-5` with `max_tokens` 400.
-- `app/api/chat/route.ts`: validate body `{ question, lang?, history? }` (history max 6 turns), embed, search, call the LLM, stream back a simple event stream: `sources` event first (the 6 passages with file and ref), then `text` deltas, then `done` with timings and token counts.
+- `lib/llm/types.ts`: one internal stream format (text deltas, then a final event with input and output token counts).
+- `lib/llm/groq.ts`: streaming call with `groq-sdk` and `GROQ_LLM_MODEL`, `max_tokens` 400. This is the live provider.
+- `lib/llm/anthropic.ts`: streaming call to `claude-haiku-5-5`, `max_tokens` 400, same interface. Not called live; mocked tests only.
+- `lib/llm/provider.ts`: picks by `LLM_PROVIDER` (`groq` | `anthropic`), default `groq`. If `anthropic` is picked with no `ANTHROPIC_API_KEY`, fail with a clear message.
+- On a Groq 429 (about 30 requests a minute, 1,000 a day), return a clear error event and log it. No retry loop.
+- `app/api/chat/route.ts`: validate body `{ question, lang?, history? }` (history max 6 turns), embed, search, call the LLM, stream back a simple event stream: `sources` event first (the 6 passages with file and ref), then `text` deltas, then `done` with timings (`embed_ms`, `search_ms`, `llm_first_token_ms`, `total_ms`), token counts, provider and model.
 - Write one row to `request_log` per request.
-- `tests/chat.test.ts` with the LLM and DB mocked.
+- `tests/chat.test.ts` and `tests/provider.test.ts` with the LLM, embeddings and DB mocked.
 
-**Files:** `lib/embed/*`, `lib/search.ts`, `lib/llm/prompts.ts`, `lib/llm/anthropic.ts`, `lib/log.ts`, `app/api/chat/route.ts`, `tests/chat.test.ts`.
+**Files:** `lib/embed/*`, `lib/search.ts`, `lib/llm/prompts.ts`, `lib/llm/types.ts`, `lib/llm/groq.ts`, `lib/llm/anthropic.ts`, `lib/llm/provider.ts`, `lib/env.ts`, `.env.example`, `lib/log.ts`, `app/api/chat/route.ts`, `tests/chat.test.ts`, `tests/provider.test.ts`.
 
 **Acceptance checks**
 - `curl -N` to `/api/chat` with "Where is lunch on day 1?" streams an answer that says Food Court, Hall B, with a `[n]` pointing at the agenda chunk.
 - An Arabic question ("أين غرفة الصلاة؟") returns an Arabic answer citing the right passage.
-- `request_log` gets a row with timings and token counts.
+- `request_log` gets a row with timings, token counts, provider `groq` and the model name.
 - Tests pass with no network calls.
 
 **Prompt**
 ```
-Read CLAUDE.md and PLAN.md. We are on M4 Hybrid search and first answer. Build lib/embed (provider switch with voyage and cloudflare, query embeddings), lib/search.ts (calls hybrid_search, returns top 6 numbered passages), lib/llm/prompts.ts with the system prompt described in M4, lib/llm/anthropic.ts streaming claude-haiku-5-5 with max_tokens 400, lib/log.ts, and app/api/chat/route.ts that streams a sources event, text deltas and a done event with timings and token counts, logging one request_log row. Add Vitest tests with the LLM, embeddings and Supabase mocked. Then give me two curl commands, one English and one Arabic, to check the M4 acceptance checks.
+Read CLAUDE.md and PLAN.md. We are on M4 Hybrid search and first answer, with one change: I have no Anthropic credit, so Groq's free model is the live LLM for now. Do every M4 task as written, plus these changes:
+
+1. Bring the provider layer forward from M5. Build lib/llm/types.ts with one internal stream format (text deltas, then a final event with input and output token counts), lib/llm/groq.ts using groq-sdk with GROQ_LLM_MODEL (openai/gpt-oss-120b), streaming, max_tokens 400, and lib/llm/provider.ts that picks by LLM_PROVIDER (groq | anthropic). Leave the quota fallback and the "I don't know" guard for M5.
+
+2. Still write lib/llm/anthropic.ts for claude-haiku-5-5 with the same interface, so I can switch later. Do not call it live. Cover it only with mocked tests.
+
+3. Make LLM_PROVIDER default to groq in lib/env.ts and .env.example. If LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY is missing, fail with a clear message.
+
+4. Groq free limits are about 30 requests a minute and 1,000 a day. On a 429, return a clear error event to the client and log it. Do not retry in a loop.
+
+5. Use embedQuery with input_type "query" through the same EMBEDDINGS_PROVIDER and VOYAGE_BASE_URL as the ingest. lib/search.ts calls hybrid_search and returns the top 6 numbered passages.
+
+6. app/api/chat/route.ts streams a sources event first, then text deltas, then done with timings (embed_ms, search_ms, llm_first_token_ms, total_ms), token counts and the provider and model used. Write one request_log row per request.
+
+7. Vitest tests with the LLM, embeddings and Supabase mocked. No network in tests.
+
+Run npm test and fix anything that fails. Do not add any paid service. Then give me two curl -N commands, one English ("Where is lunch on day 1?") and one Arabic ("أين غرفة الصلاة؟"), and the SQL to check the request_log row.
 ```
 
 ---
@@ -157,20 +179,19 @@ Read CLAUDE.md and PLAN.md. We are on M4 Hybrid search and first answer. Build l
 **Tasks**
 - The "I don't know" rule in the prompt, plus a guard: if the top fused score is below a threshold (tune it from logs), skip the LLM and return the fixed "I don't know, please ask the Help Desk in the Entrance 1 lobby" answer in the right language.
 - Language handling in `lib/lang.ts`: detect Arabic script; the answer language follows the question, not the UI toggle.
-- `lib/llm/groq.ts` with the same streaming interface; `lib/llm/provider.ts` picks by `LLM_PROVIDER`; if the primary returns a quota or billing error, fall back to the other and log it.
-- Normalize both providers to one internal stream format so the route does not care which is used.
+- The provider switch already exists from M4. Add the fallback: if the primary returns a quota or billing error, fall back to the other provider only when its key is set, and log it. With no Anthropic key, a Groq limit returns the friendly "busy, please try again" answer instead.
 - `docs/manual-checks.md`: 10 English and 10 Arabic questions you tried, with notes.
 
-**Files:** `lib/lang.ts`, `lib/llm/groq.ts`, `lib/llm/provider.ts`, `lib/llm/prompts.ts`, `app/api/chat/route.ts`, `tests/provider.test.ts`, `tests/lang.test.ts`, `docs/manual-checks.md`.
+**Files:** `lib/lang.ts`, `lib/llm/provider.ts`, `lib/llm/prompts.ts`, `app/api/chat/route.ts`, `tests/provider.test.ts`, `tests/lang.test.ts`, `docs/manual-checks.md`.
 
 **Acceptance checks**
 - "Can you recommend a hotel nearby?" gets the "I don't know" answer in both languages.
-- With `LLM_PROVIDER=groq` the same curl commands work.
+- With `LLM_PROVIDER=groq` (the default) the curl commands from M4 still work.
 - A mocked 402/429 from the primary triggers the fallback in tests.
 
 **Prompt**
 ```
-Read CLAUDE.md and PLAN.md. We are on M5 Answer rules and provider switch. Add the "I don't know" rule to the prompt plus a low-score guard that skips the LLM and returns a fixed Help Desk answer in the visitor's language, lib/lang.ts for language detection, lib/llm/groq.ts using GROQ_LLM_MODEL with the same streaming interface as anthropic.ts, and lib/llm/provider.ts that switches by LLM_PROVIDER and falls back on quota or billing errors. Add tests for language detection and for the fallback. Then list 10 English and 10 Arabic questions for me to try by hand, including 3 the data cannot answer, and create docs/manual-checks.md for my notes.
+Read CLAUDE.md and PLAN.md. We are on M5 Answer rules and provider switch. Add the "I don't know" rule to the prompt plus a low-score guard that skips the LLM and returns a fixed Help Desk answer in the visitor's language, lib/lang.ts for language detection, and a fallback in lib/llm/provider.ts (built in M4) that switches to the other provider on quota or billing errors only when its key is set, otherwise returns a friendly busy answer. Add tests for language detection and for the fallback. Then list 10 English and 10 Arabic questions for me to try by hand, including 3 the data cannot answer, and create docs/manual-checks.md for my notes.
 ```
 
 ---
@@ -376,7 +397,7 @@ Read CLAUDE.md and PLAN.md, and read every file in data/. We are on M12 Eval set
   - **Booking safety:** booking cases produced a proposal and no row in `bookings`.
   - **Speech WER:** word error rate per language on the 12 clips through `/api/stt` (use `jiwer`).
   - **Latency:** median and p95 of each stage from the `done` event.
-  - **Cost:** tokens times the Haiku price, per answer and per run.
+  - **Cost:** tokens times the model's price, per answer and per run ($0 on Groq's free plan; Haiku price shown for comparison).
 - Writes `eval/results/<date>-<provider>-<search>.json` and regenerates `eval/report.md` with tables.
 - `--quick` runs 10 fixed cases for CI.
 - A `--search vector|hybrid` flag that the chat route honours only when a header with an eval secret from env is present (add `EVAL_SECRET` to env and `.env.example`).
@@ -402,7 +423,7 @@ Read CLAUDE.md and PLAN.md. We are on M13 Eval script. Build eval/run_eval.py wi
 **Tasks**
 - Run the full eval; list the five worst failures with the reason for each (retrieval miss, wrong tool, judge disagreement, language slip, prompt issue).
 - Fix them (chunk headers, prompt wording, tool descriptions, score threshold) and rerun.
-- Run four configurations and keep all four result files: vector-only vs hybrid, each with Haiku 5.5 and with Groq's free model. Watch the Groq daily limits; spread runs over two evenings if needed.
+- Run vector-only vs hybrid with Groq's free model. If you later have Anthropic credit, also run both with Haiku 5.5 for a 2x2 comparison. Watch the Groq daily limits; spread runs over two evenings if needed.
 - Latency: add server timings for each stage if any are missing; report median and p95 for speech to text, embedding, search, first token, total, and first spoken word.
 - Make `eval/report.md` show before/after and the four-way comparison clearly.
 

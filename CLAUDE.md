@@ -8,7 +8,7 @@ A kiosk web app for a made-up tech event, the **Dunebridge Tech Summit 2027** (1
 
 1. turns speech into text (Groq Whisper),
 2. finds the right passages in the event data with **hybrid search** (vectors + keywords in Supabase),
-3. answers with **Claude Haiku 5.5**, in the visitor's language, with **numbered sources**,
+3. answers with **Groq's free model** (`openai/gpt-oss-120b`; Claude Haiku 5.5 is a switchable option), in the visitor's language, with **numbered sources**,
 4. speaks the answer sentence by sentence while it streams,
 5. can **book a session** by voice, but only after the visitor hears the details read back and confirms.
 
@@ -16,13 +16,13 @@ It is a portfolio project for AI engineering roles, so the eval numbers, latency
 
 ## The no-spend rule (read this first)
 
-The whole project must run at **$0**. The only credit allowed is Anthropic's one-time $5 Console credit.
+The whole project must run at **$0**. There is no Anthropic credit on this account (checked 15 Dec 2026), so Groq's free model is the live LLM. The Anthropic code path stays, mocked in tests, for later.
 
 - Never add a card, start a paid plan or a trial that needs a card, or turn on pay-as-you-go anywhere.
 - Never call a model or endpoint that is paid-only. If a provider returns a billing or quota error, stop and tell the developer; do not work around it.
 - Every external call must go through the provider switch in `lib/llm/` or `lib/embed/`, so a hit limit can move to the free fallback with one env var.
 - Calls in tests use mocks. Real API calls happen only in `eval/` and in manual checks.
-- The LLM judge in `eval/` uses Groq's free model, not Claude, so the $5 lasts.
+- The LLM judge in `eval/` uses Groq's free model, not Claude. Answers and the judge share Groq's daily limit, so pace eval runs.
 - Public routes are rate-limited per IP and capped in size (see Conventions).
 
 ## Stack and free-tier limits
@@ -33,7 +33,7 @@ Limits read on 9 Dec 2026 from each provider's own pages. Recheck when creating 
 | --- | --- | --- | --- |
 | Speech to text, EN + AR | Groq `whisper-large-v3-turbo` | about 20 req/min, 2,000 req/day, 7,200 audio s/hour (exact numbers on the Groq Limits page) | Browser Web Speech API (`en-US`, `ar-AE`) |
 | Text to speech | Browser `speechSynthesis` | Arabic voice depends on device and browser | Groq Orpheus `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`: 200 chars per request, about 100 req/day, WAV only |
-| LLM | Claude Haiku 5.5 (`claude-haiku-5-5`) on the $5 credit | $0.10 in / $0.50 out per million tokens, so about $0.0006 an answer | Groq `openai/gpt-oss-120b`: 30 req/min, 1,000 req/day, 200K tokens/day |
+| LLM | Groq `openai/gpt-oss-120b` | 30 req/min, 1,000 req/day, 200K tokens/day | Claude Haiku 5.5 (`claude-haiku-5-5`), only if Anthropic credit is added later; otherwise a friendly "busy, please try again" answer |
 | Embeddings | Voyage `voyage-4` (1024 dims) | 200M free tokens; dataset is under 10K tokens | Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), 10,000 Neurons/day |
 | DB, vectors, bookings | Supabase Free (Postgres + pgvector + full-text) | 500 MB, 2 projects, pauses after 7 days of low activity | none needed |
 | Hosting | Vercel Hobby, Next.js | 1M function calls, 100 GB transfer a month, 5 min max per function | Cloudflare Workers |
@@ -121,8 +121,8 @@ Copy `.env.example` to `.env.local` and fill in your own keys. Never commit `.en
 
 ```
 # LLM
-LLM_PROVIDER=anthropic                 # anthropic | groq
-ANTHROPIC_API_KEY=
+LLM_PROVIDER=groq                      # groq | anthropic
+ANTHROPIC_API_KEY=                     # optional; leave empty (no credit)
 ANTHROPIC_MODEL=claude-haiku-5-5
 GROQ_API_KEY=
 GROQ_LLM_MODEL=openai/gpt-oss-120b
@@ -138,6 +138,7 @@ TTS_PROVIDER=browser                   # browser | orpheus
 EMBEDDINGS_PROVIDER=voyage             # voyage | cloudflare
 VOYAGE_API_KEY=
 VOYAGE_MODEL=voyage-4
+VOYAGE_BASE_URL=https://ai.mongodb.com/v1   # key made in MongoDB Atlas; https://api.voyageai.com/v1 for a Voyage dashboard key
 CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=
 
