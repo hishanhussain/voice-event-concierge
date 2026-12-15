@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // lib/tools reads these at runtime (lib/tools/data.ts); ship them with the chat route.
+  outputFileTracingIncludes: {
+    "/api/chat": ["./data/exhibitors.csv", "./data/speakers.md"],
+  },
   turbopack: {
     rules: {
       "*.css": {
