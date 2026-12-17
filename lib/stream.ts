@@ -39,6 +39,8 @@ const eventSchemas = {
   booking_proposal: bookingProposalSchema,
   booking_unavailable: bookingUnavailableSchema,
   done: z.object({
+    /** For /api/log (first_audio_ms). Optional so an older server still parses. */
+    request_id: z.uuid().optional(),
     answer_kind: z.enum(ANSWER_KINDS),
     top_similarity: nullableNumber,
     timings: z.object({

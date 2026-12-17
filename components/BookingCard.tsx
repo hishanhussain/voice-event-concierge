@@ -131,6 +131,7 @@ export function BookingCard({ card, lang, onConfirm, onCancel, onExpire }: Props
                   </bdi>
                 </span>
               </p>
+              {status === "pending" && <p className="text-lg text-stone-600">{t.sayYesNoHint}</p>}
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"

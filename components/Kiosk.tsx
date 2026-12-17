@@ -8,6 +8,7 @@ import { MicButton, type VoiceTranscript } from "@/components/MicButton";
 import { SourceCard } from "@/components/SourceCard";
 import { SuggestedQuestions } from "@/components/SuggestedQuestions";
 import {
+  canConfirm,
   confirmErrorSchema,
   confirmSuccessSchema,
   isConfirmable,
@@ -17,6 +18,9 @@ import {
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
+import { matchConfirmIntent } from "@/lib/voice/confirmIntent";
+import { createSentenceSplitter } from "@/lib/voice/sentences";
+import { createSpeaker, type Speaker, type TtsMode } from "@/lib/voice/speak";
 
 /** Same caps as /api/chat (CLAUDE.md). */
 const MAX_QUESTION_CHARS = 500;
@@ -24,6 +28,69 @@ const MAX_HISTORY_TURNS = 3; // 3 questions + 3 answers = the route's 6-message 
 const MAX_HISTORY_CHARS = 2_000;
 /** How long a spoken question stays in the input box before it is sent. */
 const TRANSCRIPT_SHOW_MS = 700;
+
+/** `?tts=browser` or `?tts=orpheus` in the URL overrides TTS_PROVIDER, for testing. */
+function ttsOverride(): TtsMode | null {
+  const v = new URLSearchParams(window.location.search).get("tts");
+  return v === "browser" || v === "orpheus" ? v : null;
+}
+
+/** The turn whose booking card is waiting for a yes or no, if any (the newest). */
+function openCardTurn(turns: Turn[]): Turn | undefined {
+  const now = Date.now();
+  return turns.findLast((turn) => canConfirm(turn.booking, now));
+}
+
+/** The card on this turn still takes a yes (not answered, not expired). */
+function cardStillOpen(turn: Turn | undefined): turn is Turn {
+  return turn !== undefined && canConfirm(turn.booking, Date.now());
+}
+
+/** "K7M2QX" -> "K 7 M 2 Q X", so the voice spells the code instead of reading it as a word. */
+function spell(code: string): string {
+  return code.split("").join(" ");
+}
+
+/** first_audio_ms for one answer, sent once to /api/log. */
+function sendFirstAudio(requestId: string, firstAudioMs: number) {
+  const body = JSON.stringify({ request_id: requestId, first_audio_ms: firstAudioMs });
+  // A string body goes as text/plain: no CORS preflight, and the route reads it as JSON.
+  if (typeof navigator !== "undefined" && navigator.sendBeacon?.("/api/log", body)) return;
+  void fetch("/api/log", { method: "POST", body, keepalive: true }).catch(() => {});
+}
+
+/**
+ * first_audio_ms for one answer: from sending the question to /api/chat to the
+ * first sound of its answer. Sent once, when the answer has started to sound
+ * and the stream has ended (/api/chat writes its request_log row just before
+ * the stream closes, so the row is there to update).
+ */
+function createFirstAudioTimer() {
+  const sentAt = performance.now();
+  let firstAudioMs: number | null = null;
+  let requestId: string | undefined;
+  let ended = false;
+  let reported = false;
+  const report = () => {
+    if (reported || firstAudioMs === null || !requestId || !ended) return;
+    reported = true;
+    sendFirstAudio(requestId, firstAudioMs);
+  };
+  return {
+    audioStarted() {
+      if (firstAudioMs !== null) return;
+      firstAudioMs = Math.round(performance.now() - sentAt);
+      report();
+    },
+    setRequestId(id: string | undefined) {
+      requestId = id;
+    },
+    streamEnded() {
+      ended = true;
+      report();
+    },
+  };
+}
 
 type HistoryMessage = { role: "user" | "assistant"; content: string };
 
@@ -43,8 +110,14 @@ function buildHistory(turns: Turn[]): HistoryMessage[] {
  * questions and a text box. Portrait screens (1080x1920) stack the
  * suggestions under the conversation; landscape laptops put them in a side
  * column. The mic (M9) fills the input box with the transcript, then asks.
+ *
+ * Voice out (M10): each answer is split into sentences as it streams, and each
+ * finished sentence is spoken (lib/voice/speak.ts). Any tap on the screen, or
+ * a press on the mic, stops the voice at once. While a booking card waits, a
+ * spoken reply is matched as yes or no (lib/voice/confirmIntent.ts) instead of
+ * being asked as a question; anything unclear asks again.
  */
-export function Kiosk() {
+export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
   const [uiLang, setUiLang] = useState<Lang>("en");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -57,6 +130,10 @@ export function Kiosk() {
   const stickToBottom = useRef(true);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const speaker = useRef<Speaker | null>(null);
+  /** The turn whose answer may still be spoken; a tap sets it to null, so later sentences stay quiet. */
+  const speechTurn = useRef<number | null>(null);
+  const turnsRef = useRef<Turn[]>(turns);
 
   const t = UI_TEXT[uiLang];
   const tooLong = draft.trim().length > MAX_QUESTION_CHARS;
@@ -89,6 +166,33 @@ export function Kiosk() {
     [],
   );
 
+  useEffect(() => {
+    const s = createSpeaker({ mode: ttsOverride() ?? ttsMode });
+    speaker.current = s;
+    return () => {
+      s.dispose();
+      if (speaker.current === s) speaker.current = null;
+    };
+  }, [ttsMode]);
+
+  // Spoken replies arrive in callbacks made before the latest render.
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
+
+  /** Stops the voice now; the answer still streaming onto the screen stays silent. */
+  function stopSpeech() {
+    speechTurn.current = null;
+    speaker.current?.cancel();
+  }
+
+  /** Something the kiosk says itself (booking prompts and results), in the visitor's language. */
+  function say(text: string, lang: Lang) {
+    speechTurn.current = null;
+    speaker.current?.cancel();
+    speaker.current?.enqueue(text, lang);
+  }
+
   function update(id: number, change: (turn: Turn) => Turn) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? change(turn) : turn)));
   }
@@ -105,6 +209,8 @@ export function Kiosk() {
     abortRef.current = controller;
 
     const id = nextId.current++;
+    stopSpeech();
+    speechTurn.current = id;
     const hintLang = voice?.lang ?? uiLang;
     const lang = detectLang(question, hintLang);
     const text = UI_TEXT[lang];
@@ -121,6 +227,17 @@ export function Kiosk() {
     ]);
 
     const fail = (error: string) => update(id, (turn) => ({ ...turn, status: "error", error }));
+
+    // Voice out: speak each sentence as soon as it is complete.
+    const splitter = createSentenceSplitter();
+    const timer = createFirstAudioTimer();
+    const speak = (sentences: string[]) => {
+      for (const sentence of sentences) {
+        if (speechTurn.current !== id) return;
+        speaker.current?.enqueue(sentence, lang, { onStart: timer.audioStarted });
+      }
+    };
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -145,6 +262,7 @@ export function Kiosk() {
             break;
           case "text":
             update(id, (turn) => ({ ...turn, status: "answering", answer: turn.answer + event.data.text }));
+            speak(splitter.push(event.data.text));
             break;
           case "booking_proposal": {
             const proposal = event.data;
@@ -157,6 +275,8 @@ export function Kiosk() {
             break;
           case "done":
             finished = true;
+            timer.setRequestId(event.data.request_id);
+            speak(splitter.flush());
             update(id, (turn) => ({ ...turn, status: "done", answerKind: event.data.answer_kind }));
             break;
           case "error":
@@ -165,6 +285,7 @@ export function Kiosk() {
             break;
         }
       }
+      timer.streamEnded();
       if (!finished && !controller.signal.aborted) fail(text.cutOff);
     } catch {
       if (!controller.signal.aborted) fail(text.networkError);
@@ -209,6 +330,8 @@ export function Kiosk() {
     updateBooking(turn.id, (c) =>
       code ? { ...c, status: "confirmed", code, error: undefined } : { ...c, status: "error", error },
     );
+    const bt = UI_TEXT[turn.lang].booking;
+    say(code ? bt.spokenBooked(spell(code)) : bt.errors[error], turn.lang);
   }
 
   /** Cancel only closes the card; the unconfirmed proposal expires by itself in 2 minutes. */
@@ -227,15 +350,52 @@ export function Kiosk() {
     void ask(turn.question);
   }
 
-  /** Show the words in the input box for a moment, so the visitor sees what was heard, then ask. */
+  /**
+   * A spoken reply while a booking card waits. Only a clear yes books and only
+   * a clear no cancels; anything else ("maybe", "yes but not that one") asks
+   * again, and the card stays as it was. A card that expired meanwhile lets
+   * the words through as a normal question.
+   */
+  function answerCard(turnId: number, reply: string, voice: { sttMs: number | null; lang: Lang | null }) {
+    const turn = turnsRef.current.find((x) => x.id === turnId);
+    if (!cardStillOpen(turn)) {
+      void ask(reply, voice);
+      return;
+    }
+    setDraft("");
+    const bt = UI_TEXT[turn.lang].booking;
+    switch (matchConfirmIntent(reply)) {
+      case "yes":
+        setVoiceStatus(null);
+        void confirmBooking(turn);
+        break;
+      case "no":
+        setVoiceStatus(null);
+        cancelBooking(turn);
+        say(bt.spokenCancelled, turn.lang);
+        break;
+      case "unclear":
+        setVoiceStatus(bt.sayYesNo);
+        say(bt.sayYesNo, turn.lang);
+        break;
+    }
+  }
+
+  /** Show the words in the input box for a moment, so the visitor sees what was heard, then ask (or answer the card). */
   function onTranscript(t: VoiceTranscript) {
     const question = t.text.slice(0, MAX_QUESTION_CHARS);
+    const voice = { sttMs: t.sttMs, lang: t.lang };
+    const cardTurn = openCardTurn(turnsRef.current);
     setDraft(question);
     clearTimeout(sendTimer.current);
-    sendTimer.current = setTimeout(() => void ask(question, { sttMs: t.sttMs, lang: t.lang }), TRANSCRIPT_SHOW_MS);
+    sendTimer.current = setTimeout(
+      () => (cardTurn ? answerCard(cardTurn.id, question, voice) : void ask(question, voice)),
+      TRANSCRIPT_SHOW_MS,
+    );
   }
 
   function startOver() {
+    stopSpeech();
     clearTimeout(sendTimer.current);
     abortRef.current?.abort();
     abortRef.current = null;
@@ -251,6 +411,8 @@ export function Kiosk() {
     <div
       lang={uiLang}
       dir={dirFor(uiLang)}
+      // Any touch on the screen (the mic included) stops the voice at once.
+      onPointerDownCapture={stopSpeech}
       className="flex h-dvh w-full flex-col overflow-hidden bg-[#f7f3ec] text-stone-900"
     >
       <header className="flex items-center justify-between gap-4 border-b border-stone-200 bg-white/70 px-6 py-3">
@@ -330,6 +492,7 @@ export function Kiosk() {
             onTranscript={onTranscript}
             onInterim={setDraft}
             onStart={() => {
+              stopSpeech();
               clearTimeout(sendTimer.current);
               setDraft("");
             }}

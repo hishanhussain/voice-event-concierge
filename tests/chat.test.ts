@@ -171,6 +171,14 @@ describe("POST /api/chat", () => {
     expect(JSON.stringify(row)).not.toContain("lunch");
   });
 
+  it("gives the row a random request_id and sends the same id in done, for first_audio_ms", async () => {
+    const events = await ask({ question: "Where is lunch on day 1?" });
+    const done = events.find((e) => e.event === "done")?.data as { request_id?: string };
+    const row = loggedRow();
+    expect(row.request_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(done.request_id).toBe(row.request_id);
+  });
+
   it("logs stt_ms for a spoken question, and null for a typed one", async () => {
     await ask({ question: "When are the closing remarks?", stt_ms: 412 });
     expect(loggedRow().stt_ms).toBe(412);

@@ -22,7 +22,7 @@
 - [x] M7 Search tools
 - [x] M8 Booking
 - [x] M9 Voice in
-- [ ] M10 Voice out
+- [x] M10 Voice out
 - [ ] M11 Kiosk mode
 - [ ] M12 Eval set
 - [ ] M13 Eval script
