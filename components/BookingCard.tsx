@@ -32,15 +32,15 @@ function SessionDetails({ session, lang }: { session: BookingSession; lang: Lang
         {session.title}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xl">
-        <dt className="text-stone-500">{t.day(session.day)}</dt>
+        <dt className="text-stone-600">{t.day(session.day)}</dt>
         <dd>{formatSessionDate(session.date, lang)}</dd>
-        <dt className="text-stone-500">{t.time}</dt>
+        <dt className="text-stone-600">{t.time}</dt>
         <dd>
           <bdi dir="ltr" className="whitespace-nowrap">
             {formatTime12(session.start_time, lang)} – {formatTime12(session.end_time, lang)}
           </bdi>
         </dd>
-        <dt className="text-stone-500">{t.room}</dt>
+        <dt className="text-stone-600">{t.room}</dt>
         <dd dir="auto">{session.room}</dd>
       </dl>
     </>
@@ -137,7 +137,7 @@ export function BookingCard({ card, lang, onConfirm, onCancel, onExpire }: Props
                   type="button"
                   onClick={onConfirm}
                   disabled={status === "confirming"}
-                  className={`${buttonBase} bg-teal-800 text-white hover:bg-teal-900 active:bg-teal-950 disabled:bg-teal-800/60`}
+                  className={`${buttonBase} bg-teal-800 text-white hover:bg-teal-900 active:bg-teal-950 disabled:bg-teal-700`}
                 >
                   {status === "confirming" ? t.confirming : t.confirm}
                 </button>

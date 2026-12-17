@@ -76,3 +76,19 @@ from request_log order by id desc limit 20;
 
 - Off-topic questions that share words with the data (hotel, ATM, dog) score 0.38 to 0.43, inside the answerable range (0.34 to 0.65). Only the prompt rule stops them, so watch them in the M12 eval set.
 - The guard is tuned for voyage-4. If `EMBEDDINGS_PROVIDER` moves to Cloudflare bge-m3, rerun these questions and retune `MIN_TOP_SIMILARITY`.
+
+## Kiosk mode (M11)
+
+Checked by Claude Code on 17 Dec 2026 in headless Edge at 1366x768, against `next start` with `/api/chat` mocked (no Groq calls): the attract screen fits, the examples rotate English then Arabic, the EN / عربي toggle flips `dir` and suggestions, the screen was still up at 58 s and back on the attract screen at 62 s with the half-typed question gone, the speaking caption shows and clears, the hand-off card appears after an answer, and `/?q=…&lang=ar` opens in Arabic with the question pre-filled.
+
+Still to do by hand, on the real kiosk and a phone:
+
+| Check | How | Result |
+| --- | --- | --- |
+| Idle reset after a real visit | Ask a question by voice, open a booking card, walk away. After about 60 s of silence (once the voice stops) the attract screen is back, nothing from the visit is left, and no voice is speaking. | |
+| No reset mid-visit | Hold the mic, or let a long answer play: no reset while it listens or speaks. | |
+| Hand-off QR | On the deployed site, ask a question, scan the QR with a phone. The phone opens the chat in the question's language, with the question in the box and not yet sent. The URL holds only `q` and `lang`. | |
+| No QR for contact details | Type "call me on 050 123 4567": the answer has no hand-off card. | |
+| `?kiosk=1` | Open `/?kiosk=1` on the touch screen: first tap goes full screen, long press shows no menu or text selection, pinch does not zoom, no scrollbars. The full-screen button is hidden. | |
+| Full-screen button | Without `?kiosk=1`, the button in the header enters and leaves full screen (it is hidden on iPhone Safari, which has no Fullscreen API). | |
+| Arabic captions | In Edge with an ar-AE voice, ask in Arabic: the caption is right-to-left while it speaks. | |

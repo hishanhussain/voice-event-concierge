@@ -36,7 +36,7 @@ export function SourceCard({ passage, lang }: Props) {
       >
         <RichText text={passage.content} />
       </p>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-stone-600">
         <bdi dir="ltr">{passage.file}</bdi>
       </p>
     </article>

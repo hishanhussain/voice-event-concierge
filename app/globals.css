@@ -37,3 +37,48 @@ body {
 [lang="ar"] {
   font-family: var(--font-arabic);
 }
+
+/* Attract screen: each new set of example questions fades up (motion-safe only). */
+@keyframes attract-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+ * ?kiosk=1 (M11): hide the browser-like bits. No text selection or callouts
+ * on long press, no pinch or double-tap zoom, no pull-to-refresh or bounce,
+ * no scrollbars. Typing in the question box still works. In the base layer,
+ * so utilities like the mic's touch-none still win.
+ */
+@layer base {
+  html.kiosk {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+  }
+
+  html.kiosk *,
+  html.kiosk *::before,
+  html.kiosk *::after {
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+  }
+
+  html.kiosk ::-webkit-scrollbar {
+    display: none;
+  }
+
+  html.kiosk input {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}

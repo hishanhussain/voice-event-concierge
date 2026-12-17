@@ -134,7 +134,7 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
 
         {cited.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-stone-200 pt-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{t.sources}</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-600">{t.sources}</h3>
             <ul className="flex flex-wrap gap-3">
               {cited.map((n) => {
                 const p = byN.get(n);

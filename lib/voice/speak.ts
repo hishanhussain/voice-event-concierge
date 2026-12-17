@@ -68,8 +68,12 @@ export function pickVoice<V extends VoiceLike>(voices: readonly V[], lang: Lang)
 }
 
 export type SpeakOptions = {
-  /** Called when this text starts to sound (for first_audio_ms). */
-  onStart?: () => void;
+  /**
+   * Called when this text starts to sound (for first_audio_ms and the
+   * on-screen caption), with the text now being spoken: this sentence, or the
+   * whole Orpheus piece it was packed into.
+   */
+  onStart?: (spokenText: string) => void;
 };
 
 export type Speaker = {
@@ -82,7 +86,7 @@ export type Speaker = {
   dispose(): void;
 };
 
-type Item = { text: string; lang: Lang; onStart?: () => void };
+type Item = { text: string; lang: Lang; onStart?: (spokenText: string) => void };
 type Batch = { items: Item[]; text: string; lang: Lang };
 type Prefetch = { batch: Batch; audio: Promise<Blob | null>; controller: AbortController };
 
@@ -156,9 +160,9 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     return options.mode === "orpheus" || (synth !== null && voiceFor(lang) === null);
   }
 
-  function startAll(items: Item[]) {
+  function startAll(items: Item[], text: string) {
     setSpeaking(true);
-    for (const item of items) item.onStart?.();
+    for (const item of items) item.onStart?.(text);
   }
 
   function finished(myGen: number) {
@@ -197,7 +201,7 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     u.lang = voice.lang || SPEECH_LOCALES[lang];
     u.voice = voice;
     u.onstart = () => {
-      if (myGen === gen) startAll(items);
+      if (myGen === gen) startAll(items, text);
     };
     u.onend = () => finished(myGen);
     u.onerror = () => finished(myGen);
@@ -248,7 +252,7 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     audioUrl = url;
     el.onplaying = () => {
       if (myGen !== gen) return;
-      startAll(batch.items);
+      startAll(batch.items, batch.text);
       startPrefetch(); // fetch the next piece while this one plays
     };
     el.onended = () => finished(myGen);

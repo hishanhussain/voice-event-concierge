@@ -10,8 +10,22 @@ export const UI_TEXT = {
     eventName: "Dunebridge Tech Summit 2027",
     eventDates: "17–18 March 2027 · Gulf Standard Time",
     concierge: "Concierge",
-    switchLanguage: "العربية",
-    switchLanguageLabel: "التبديل إلى العربية",
+    languageLabel: "Language",
+    fullscreenEnter: "Full screen",
+    fullscreenExit: "Exit full screen",
+    speaking: "Speaking",
+    attract: {
+      title: "Ask me anything about the summit",
+      hint: "Tap the microphone and speak, or tap a question.",
+      start: "Start in English",
+      examples: "For example",
+    },
+    handoff: {
+      title: "Continue on your phone",
+      body: "Scan to open this chat on your phone, with your last question ready to send.",
+      qrAlt: "QR code that opens this chat on your phone",
+      prefilled: "Your question from the kiosk is ready. Tap Ask to send it.",
+    },
     startOver: "Start over",
     welcomeTitle: "How can I help you today?",
     welcomeBody: "Ask about sessions, speakers, exhibitors, rooms or services. Tap a suggested question or type your own.",
@@ -85,8 +99,22 @@ export const UI_TEXT = {
     eventName: "قمة ديونبريدج للتقنية 2027",
     eventDates: "17 و18 مارس 2027 · توقيت الخليج",
     concierge: "المساعد",
-    switchLanguage: "English",
-    switchLanguageLabel: "Switch to English",
+    languageLabel: "اللغة",
+    fullscreenEnter: "ملء الشاشة",
+    fullscreenExit: "الخروج من ملء الشاشة",
+    speaking: "يتحدث",
+    attract: {
+      title: "اسألني أي شيء عن القمة",
+      hint: "اضغط على الميكروفون وتكلّم، أو اختر سؤالًا.",
+      start: "ابدأ بالعربية",
+      examples: "مثلًا",
+    },
+    handoff: {
+      title: "تابع على هاتفك",
+      body: "امسح الرمز لفتح هذه المحادثة على هاتفك، مع سؤالك الأخير جاهزًا للإرسال.",
+      qrAlt: "رمز QR يفتح هذه المحادثة على هاتفك",
+      prefilled: "سؤالك من شاشة المساعد جاهز. اضغط «اسأل» لإرساله.",
+    },
     startOver: "ابدأ من جديد",
     welcomeTitle: "كيف يمكنني مساعدتك اليوم؟",
     welcomeBody: "اسأل عن الجلسات أو المتحدثين أو العارضين أو القاعات أو الخدمات. اختر سؤالًا مقترحًا أو اكتب سؤالك.",
@@ -184,6 +212,9 @@ export const SUGGESTED_QUESTIONS: Record<Lang, readonly string[]> = {
     "كم سعر التذكرة العادية وماذا تشمل؟", // AED 750 (FAQ)
   ],
 };
+
+/** The language toggle's labels, each in its own language. */
+export const LANGUAGE_NAMES: Record<Lang, string> = { en: "EN", ar: "عربي" };
 
 /** Friendly names for the data files, shown on source chips and cards. */
 export const SOURCE_FILE_NAMES: Record<string, Record<Lang, string>> = {

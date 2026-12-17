@@ -10,7 +10,7 @@ type Props = {
 export function SuggestedQuestions({ lang, onAsk }: Props) {
   return (
     <section aria-labelledby="suggestions-title" className="flex flex-col gap-3">
-      <h2 id="suggestions-title" className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+      <h2 id="suggestions-title" className="text-sm font-semibold uppercase tracking-wide text-stone-600">
         {UI_TEXT[lang].suggestionsTitle}
       </h2>
       <ul className="grid grid-cols-2 gap-3 landscape:grid-cols-1">
