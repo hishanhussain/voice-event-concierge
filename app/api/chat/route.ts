@@ -32,7 +32,7 @@ import type { ToolSource } from "@/lib/tools/types";
  *   event: booking_proposal    { proposal_id, session_id, title, day, date, start_time,
  *                                end_time, room, seat_limit, seats_left, expires_in_s }
  *   event: booking_unavailable { session_id, title, ..., reason: "full" | "not_needed" }
- *   event: done     { answer_kind, top_similarity, timings, tokens, provider, model, tool_calls }
+ *   event: done     { request_id, answer_kind, top_similarity, timings, tokens, provider, model, tool_calls }
  *   event: error    { code, message }                (on failure, last)
  *
  * Tool loop: the model may call the read-only tools in lib/tools for up to
@@ -55,6 +55,11 @@ import type { ToolSource } from "@/lib/tools/types";
  *                 answer was sent (an embedding limit gives no sources event)
  * Fixed answers come as one text event in the question's language, so the
  * kiosk speaks them like any other answer.
+ *
+ * request_id names this request's request_log row; the kiosk sends it back to
+ * /api/log with first_audio_ms once the answer starts to sound. The row is
+ * written before the stream closes, so it exists by the time the kiosk, which
+ * waits for the end of the stream, sends that.
  *
  * A bad body gets a JSON { error } with status 400 before any stream starts.
  * One request_log row is written per request, success or failure.
@@ -168,6 +173,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const log: RequestLogRow = {
+    request_id: crypto.randomUUID(),
     lang,
     provider: llm.name,
     model: llm.model,
@@ -201,6 +207,7 @@ export async function POST(request: Request): Promise<Response> {
         log.answer_kind = answerKind;
         log.total_ms = Math.round(performance.now() - started);
         send("done", {
+          request_id: log.request_id,
           answer_kind: answerKind,
           top_similarity: log.top_similarity,
           timings: {

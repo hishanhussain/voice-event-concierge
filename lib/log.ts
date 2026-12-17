@@ -12,6 +12,8 @@ export type AnswerKind = "llm" | "llm_fallback" | "help_desk" | "busy";
 
 /** One request_log row. No audio, no transcript text, no IP (CLAUDE.md). */
 export type RequestLogRow = {
+  /** Random id the kiosk gets in the `done` event, to report first_audio_ms (migration 0005). */
+  request_id?: string;
   lang: Lang | null;
   provider: string | null;
   model: string | null;
