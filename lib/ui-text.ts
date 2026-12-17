@@ -22,9 +22,8 @@ export const UI_TEXT = {
     },
     handoff: {
       title: "Continue on your phone",
-      body: "Scan to open this chat on your phone, with your last question ready to send.",
+      body: "Scan to see your last question and its answer on your phone.",
       qrAlt: "QR code that opens this chat on your phone",
-      prefilled: "Your question from the kiosk is ready. Tap Ask to send it.",
     },
     startOver: "Start over",
     welcomeTitle: "How can I help you today?",
@@ -111,9 +110,8 @@ export const UI_TEXT = {
     },
     handoff: {
       title: "تابع على هاتفك",
-      body: "امسح الرمز لفتح هذه المحادثة على هاتفك، مع سؤالك الأخير جاهزًا للإرسال.",
+      body: "امسح الرمز لرؤية سؤالك الأخير وإجابته على هاتفك.",
       qrAlt: "رمز QR يفتح هذه المحادثة على هاتفك",
-      prefilled: "سؤالك من شاشة المساعد جاهز. اضغط «اسأل» لإرساله.",
     },
     startOver: "ابدأ من جديد",
     welcomeTitle: "كيف يمكنني مساعدتك اليوم؟",

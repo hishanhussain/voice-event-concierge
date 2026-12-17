@@ -79,7 +79,7 @@ from request_log order by id desc limit 20;
 
 ## Kiosk mode (M11)
 
-Checked by Claude Code on 17 Dec 2026 in headless Edge at 1366x768, against `next start` with `/api/chat` mocked (no Groq calls): the attract screen fits, the examples rotate English then Arabic, the EN / عربي toggle flips `dir` and suggestions, the screen was still up at 58 s and back on the attract screen at 62 s with the half-typed question gone, the speaking caption shows and clears, the hand-off card appears after an answer, and `/?q=…&lang=ar` opens in Arabic with the question pre-filled.
+Checked by Claude Code on 17 Dec 2026 in headless Edge at 1366x768, against `next start` with `/api/chat` mocked (no Groq calls): the attract screen fits, the examples rotate English then Arabic, the EN / عربي toggle flips `dir` and suggestions, the screen was still up at 58 s and back on the attract screen at 62 s with the half-typed question gone, the speaking caption shows and clears, the hand-off card appears after an answer, and `/?q=…&lang=ar` opens in Arabic. Rechecked on 18 Dec 2026 at 390x844: the phone asks the question once (one `/api/chat` call), shows the question, answer and sources without sideways overflow, removes `q` and `lang` from the address bar, and makes no new call on refresh.
 
 Still to do by hand, on the real kiosk and a phone:
 
@@ -87,7 +87,7 @@ Still to do by hand, on the real kiosk and a phone:
 | --- | --- | --- |
 | Idle reset after a real visit | Ask a question by voice, open a booking card, walk away. After about 60 s of silence (once the voice stops) the attract screen is back, nothing from the visit is left, and no voice is speaking. | |
 | No reset mid-visit | Hold the mic, or let a long answer play: no reset while it listens or speaks. | |
-| Hand-off QR | On the deployed site, ask a question, scan the QR with a phone. The phone opens the chat in the question's language, with the question in the box and not yet sent. The URL holds only `q` and `lang`. | |
+| Hand-off QR | On the deployed site, ask a question, scan the QR with a phone. The phone opens the chat in the question's language and shows the question with a fresh answer and sources (not read aloud). The scanned URL holds only `q` and `lang`; after it loads, the address bar shows just the site. On a protected preview, Vercel's login comes first and then returns to the same URL. | |
 | No QR for contact details | Type "call me on 050 123 4567": the answer has no hand-off card. | |
 | `?kiosk=1` | Open `/?kiosk=1` on the touch screen: first tap goes full screen, long press shows no menu or text selection, pinch does not zoom, no scrollbars. The full-screen button is hidden. | |
 | Full-screen button | Without `?kiosk=1`, the button in the header enters and leaves full screen (it is hidden on iPhone Safari, which has no Fullscreen API). | |

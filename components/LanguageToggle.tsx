@@ -25,7 +25,7 @@ export function LanguageToggle({ lang, onChange }: Props) {
           lang={l}
           aria-pressed={l === lang}
           onClick={() => onChange(l)}
-          className={`min-h-12 min-w-20 rounded-full px-5 text-lg font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+          className={`min-h-11 min-w-14 rounded-full px-3 text-base font-semibold sm:min-h-14 sm:min-w-20 sm:px-5 sm:text-lg transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
             l === lang ? "bg-teal-800 text-white" : "text-teal-900 hover:bg-teal-50 active:bg-teal-100"
           }`}
         >

@@ -99,7 +99,7 @@ export function BookingCard({ card, lang, onConfirm, onCancel, onExpire }: Props
   return (
     <section
       aria-label={t.title}
-      className="flex flex-col gap-4 rounded-2xl border-2 border-teal-700 bg-teal-50/60 p-5"
+      className="flex flex-col gap-4 rounded-2xl border-2 border-teal-700 bg-teal-50/60 p-4 sm:p-5"
     >
       <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">{t.title}</p>
       <SessionDetails session={proposal} lang={lang} />

@@ -65,7 +65,7 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
       <p
         lang={questionLang}
         dir={dirFor(questionLang)}
-        className="max-w-[85%] self-end rounded-3xl rounded-ee-md bg-teal-800 px-6 py-4 text-xl leading-snug text-white [overflow-wrap:anywhere]"
+        className="max-w-[85%] self-end rounded-3xl rounded-ee-md bg-teal-800 px-4 py-3 text-lg leading-snug sm:px-6 sm:py-4 sm:text-xl text-white [overflow-wrap:anywhere]"
       >
         {turn.question}
       </p>
@@ -73,23 +73,23 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
       <div
         lang={turn.lang}
         dir={dirFor(turn.lang)}
-        className="flex flex-col gap-5 rounded-3xl rounded-ss-md border border-stone-200 bg-white px-6 py-5 shadow-sm"
+        className="flex flex-col gap-4 rounded-3xl rounded-ss-md border border-stone-200 bg-white px-4 py-4 shadow-sm sm:gap-5 sm:px-6 sm:py-5"
       >
         {turn.status === "searching" && (
-          <p role="status" className="flex items-center gap-4 text-xl text-stone-600">
+          <p role="status" className="flex items-center gap-4 text-lg text-stone-600 sm:text-xl">
             <Dots />
             {t.searching}
           </p>
         )}
         {streaming && turn.answer === "" && (
-          <p role="status" className="flex items-center gap-4 text-xl text-stone-600">
+          <p role="status" className="flex items-center gap-4 text-lg text-stone-600 sm:text-xl">
             <Dots />
             {t.writing}
           </p>
         )}
 
         {turn.answer !== "" && (
-          <p className="text-2xl leading-[1.75] [overflow-wrap:anywhere]">
+          <p className="text-xl leading-[1.7] [overflow-wrap:anywhere] sm:text-2xl sm:leading-[1.75]">
             <RichText
               text={turn.answer}
               streaming={streaming}

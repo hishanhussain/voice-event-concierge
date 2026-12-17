@@ -3,8 +3,8 @@ import { detectLang, type Lang } from "@/lib/lang";
 
 /**
  * Hand-off to a phone (M11). The kiosk shows a QR code of
- * `<site>/?q=<last question>&lang=<en|ar>`; the phone opens the same chat
- * with the question in the input box, ready to send.
+ * `<site>/?q=<last question>&lang=<en|ar>`; the phone opens the chat and
+ * asks that question again, so the visitor sees it answered with sources.
  *
  * Only the question text and its language go in the URL: no booking code, no
  * answer, no id, nothing about the visitor. A question that looks like it
