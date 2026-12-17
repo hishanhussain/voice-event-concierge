@@ -616,7 +616,10 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
           </div>
         </div>
 
-        <aside className="flex min-h-0 flex-col gap-6 border-t border-stone-200 px-4 py-3 sm:overflow-y-auto sm:px-6 sm:py-4 landscape:border-s landscape:border-t-0">
+        <aside
+          // On a phone, once there is a conversation, the chat gets the whole screen.
+          className={`flex min-h-0 flex-col gap-6 border-t border-stone-200 px-4 py-3 sm:overflow-y-auto sm:px-6 sm:py-4 landscape:border-s landscape:border-t-0 ${turns.length > 0 ? "max-sm:hidden" : ""}`}
+        >
           {handoffTurn && (
             // A phone has no one to hand off to.
             <div className="max-sm:hidden">
