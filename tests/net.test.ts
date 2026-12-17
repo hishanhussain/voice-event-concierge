@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { embedQuery } from "@/lib/embed/provider";
-import { describeNetworkError, retryOnNetworkError } from "@/lib/net";
-import { searchPassages } from "@/lib/search";
+import { describeNetworkError, isDnsError, retryOnNetworkError } from "@/lib/net";
+import { searchPassages, searchQuery } from "@/lib/search";
 
 const vector = Array.from({ length: 1024 }, () => 0.01);
 const voyageEnv = {
@@ -42,6 +42,46 @@ describe("retryOnNetworkError", () => {
     expect(aborted).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a DNS failure twice, with the longer delays", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const attempt = vi
+      .fn()
+      .mockRejectedValueOnce(fetchFailed("ENOTFOUND"))
+      .mockRejectedValueOnce(fetchFailed("ENOTFOUND"))
+      .mockResolvedValueOnce("ok");
+    await expect(retryOnNetworkError(attempt, { delayMs: 0, dnsDelaysMs: [0, 0] })).resolves.toBe("ok");
+    expect(attempt).toHaveBeenCalledTimes(3);
+
+    const down = vi.fn().mockRejectedValue(fetchFailed("EAI_AGAIN"));
+    await expect(retryOnNetworkError(down, { dnsDelaysMs: [0, 0] })).rejects.toThrow("fetch failed");
+    expect(down).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits 1 s then 2 s by default for DNS", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const attempt = vi.fn().mockRejectedValue(fetchFailed("ENOTFOUND"));
+      const result = retryOnNetworkError(attempt).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(attempt).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(attempt).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(attempt).toHaveBeenCalledTimes(3);
+      expect(await result).toBeInstanceOf(TypeError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("finds a DNS code anywhere in the cause chain", () => {
+    expect(isDnsError(fetchFailed("ENOTFOUND"))).toBe(true);
+    expect(isDnsError(new Error("Connection error.", { cause: fetchFailed("EAI_AGAIN") }))).toBe(true);
+    expect(isDnsError(fetchFailed("ECONNRESET"))).toBe(false);
+    expect(isDnsError("ENOTFOUND")).toBe(false);
+  });
+
   it("describes the cause", () => {
     expect(describeNetworkError(fetchFailed())).toBe("fetch failed (ECONNRESET: other side closed)");
     expect(describeNetworkError(new TypeError("fetch failed"))).toBe("fetch failed");
@@ -60,12 +100,19 @@ describe("embedQuery network retry", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("reports the cause when both tries fail", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(fetchFailed("ENOTFOUND")));
-    await expect(embedQuery("q", { env: voyageEnv })).rejects.toMatchObject({
-      kind: "other",
-      message: "voyage: fetch failed (ENOTFOUND: other side closed)",
-    });
+  it("reports the cause when every try fails", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const fetchMock = vi.fn().mockRejectedValue(fetchFailed("ENOTFOUND"));
+      vi.stubGlobal("fetch", fetchMock);
+      const result = embedQuery("q", { env: voyageEnv }).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await result).toMatchObject({ kind: "other", message: "voyage: fetch failed (ENOTFOUND: other side closed)" });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not retry a 429", async () => {
@@ -97,5 +144,24 @@ describe("searchPassages network retry", () => {
       "hybrid_search failed: TypeError: fetch failed (Error: ECONNRESET)",
     );
     expect(down).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("searchQuery", () => {
+  it("is the question alone without history", () => {
+    expect(searchQuery("Where is lunch?", [])).toBe("Where is lunch?");
+  });
+
+  it("adds the visitor's last question, not the assistant's answer", () => {
+    const history = [
+      { role: "user" as const, content: "Book the workshop" },
+      { role: "assistant" as const, content: "Which one?" },
+    ];
+    expect(searchQuery("The first one", history)).toBe("Book the workshop\nThe first one");
+  });
+
+  it("caps the previous question at 500 characters", () => {
+    const long = "a".repeat(900);
+    expect(searchQuery("q", [{ role: "user", content: long }])).toBe(`${"a".repeat(500)}\nq`);
   });
 });

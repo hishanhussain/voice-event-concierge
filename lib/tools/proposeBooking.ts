@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { PROPOSAL_TTL_SECONDS, SESSION_ID, type BookingSession } from "@/lib/booking";
+import { spokenTime } from "@/lib/llm/prompts";
 import { loadSpeakers } from "@/lib/tools/data";
 import { sessionSource, type SessionRecord } from "@/lib/tools/findSessions";
 import { ToolError, type ToolContext, type ToolDefinition, type ToolResult } from "@/lib/tools/types";
@@ -82,6 +83,17 @@ function ttlSeconds(createdAt: string, expiresAt: string): number {
   return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : PROPOSAL_TTL_SECONDS;
 }
 
+/**
+ * The session's time already in the spoken form, for both languages: left to
+ * itself the model sometimes turned 13:30 into "03:30 PM".
+ */
+export function spokenRange(s: Pick<BookingSession, "start_time" | "end_time">): string {
+  return (
+    `Say its time exactly as "${spokenTime(s.start_time, "en")} to ${spokenTime(s.end_time, "en")}" in English ` +
+    `or "${spokenTime(s.start_time, "ar")} إلى ${spokenTime(s.end_time, "ar")}" in Arabic.`
+  );
+}
+
 export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
   name: "propose_booking",
   description:
@@ -126,9 +138,9 @@ export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
       sources: [source],
       note:
         `A booking card for ${id} is now on the screen with Confirm and Cancel buttons (${seatsLeft} of ` +
-        `${session.seat_limit} seats left). Nothing is booked yet. In one or two short sentences, in the ` +
-        "visitor's language, name the session and its time and ask them to tap Confirm or say yes within " +
-        "2 minutes. Never say the seat is booked.",
+        `${session.seat_limit} seats left). Nothing is booked yet. ${spokenRange(info)} ` +
+        "In one or two short sentences, in the visitor's language, name the session and its time and ask " +
+        "them to tap Confirm or say yes within 2 minutes. Never say the seat is booked.",
       booking: {
         kind: "proposal",
         proposal: {

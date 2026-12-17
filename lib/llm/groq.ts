@@ -1,5 +1,5 @@
 import "server-only";
-import Groq from "groq-sdk";
+import Groq, { APIConnectionError, APIConnectionTimeoutError } from "groq-sdk";
 import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
@@ -15,6 +15,17 @@ import {
   type ToolCall,
   type ToolSpec,
 } from "@/lib/llm/types";
+import { retryOnNetworkError } from "@/lib/net";
+
+/**
+ * The SDK's "Connection error.": the request failed before Groq answered,
+ * usually because Node reused a keep-alive socket Groq had already closed (the
+ * first request after the kiosk sat idle), or a DNS blip. It never reached Groq, so one retry
+ * costs no quota. A timeout is not retried: Groq may have done the work.
+ */
+export function isGroqConnectionError(err: unknown): boolean {
+  return err instanceof APIConnectionError && !(err instanceof APIConnectionTimeoutError);
+}
 
 /** The slice of the Groq client this file uses, so tests can pass a fake. */
 export type GroqChatClient = Pick<Groq, "chat">;
@@ -72,22 +83,27 @@ export class GroqProvider implements LlmProvider {
     const pending = new Map<number, { id: string; name: string; args: string }>();
     const hasTools = request.tools !== undefined && request.tools.length > 0;
     try {
-      const stream = await this.client.chat.completions.create(
-        {
-          model: this.model,
-          messages: toGroqMessages(request.system, request.messages),
-          ...(hasTools && request.tools
-            ? { tools: toGroqTools(request.tools), tool_choice: request.toolChoice ?? "auto" }
-            : {}),
-          stream: true,
-          // max_tokens is deprecated in groq-sdk in favour of this; same cap.
-          // gpt-oss reasoning tokens count against it, so reasoning is kept low.
-          max_completion_tokens: MAX_OUTPUT_TOKENS,
-          reasoning_effort: "low",
-          include_reasoning: false,
-          temperature: 0.2,
-        },
-        { signal: request.signal },
+      // Retried only while opening the stream: nothing has reached the visitor yet.
+      const stream = await retryOnNetworkError(
+        () =>
+          this.client.chat.completions.create(
+            {
+              model: this.model,
+              messages: toGroqMessages(request.system, request.messages),
+              ...(hasTools && request.tools
+                ? { tools: toGroqTools(request.tools), tool_choice: request.toolChoice ?? "auto" }
+                : {}),
+              stream: true,
+              // max_tokens is deprecated in groq-sdk in favour of this; same cap.
+              // gpt-oss reasoning tokens count against it, so reasoning is kept low.
+              max_completion_tokens: MAX_OUTPUT_TOKENS,
+              reasoning_effort: "low",
+              include_reasoning: false,
+              temperature: 0.2,
+            },
+            { signal: request.signal },
+          ),
+        { signal: request.signal, isRetryable: isGroqConnectionError },
       );
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;

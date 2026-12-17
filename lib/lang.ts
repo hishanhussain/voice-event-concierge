@@ -41,6 +41,16 @@ export function detectLang(text: string, fallback: Lang = "en"): Lang {
   return first === "ar" || arabic >= other ? "ar" : "en";
 }
 
+/**
+ * Removes Arabic diacritics (tashkeel: fatha, kasra, shadda, sukun, tanween…),
+ * Quranic marks and tatweel. Whisper often writes them on every letter
+ * ("مَتَا الْكَلِمَاتِ"), but the event data has none, so they push the question
+ * away from the passages in both full-text and vector search.
+ */
+export function stripArabicDiacritics(text: string): string {
+  return text.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
+}
+
 /** The `dir` attribute for a whole screen in this language. */
 export function dirFor(lang: Lang): "rtl" | "ltr" {
   return lang === "ar" ? "rtl" : "ltr";

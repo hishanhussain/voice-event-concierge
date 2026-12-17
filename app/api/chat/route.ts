@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { embedQuery } from "@/lib/embed/provider";
 import { EmbedError } from "@/lib/embed/types";
-import { detectLang, type Lang } from "@/lib/lang";
+import { detectLang, stripArabicDiacritics, type Lang } from "@/lib/lang";
 import {
   BUSY_ANSWER,
   buildSystemPrompt,
@@ -13,14 +13,18 @@ import {
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
-import { isBelowGuard, searchPassages, topSimilarity, type Passage } from "@/lib/search";
+import { isBelowGuard, searchPassages, searchQuery, topSimilarity, type Passage } from "@/lib/search";
 import { getSupabase } from "@/lib/supabase";
+import { loadBookableSessions } from "@/lib/tools/data";
 import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS, runToolCall, TOOL_SPECS, type ToolOutcome } from "@/lib/tools";
 import { proposeBooking } from "@/lib/tools/proposeBooking";
 import type { ToolSource } from "@/lib/tools/types";
 
 /**
- * POST /api/chat  { question, lang?, history? }
+ * POST /api/chat  { question, lang?, history?, stt_ms? }
+ *
+ * stt_ms: for a spoken question, the Whisper time /api/stt reported. It is
+ * only logged (request_log.stt_ms), so one row holds the whole voice request.
  *
  * Answers with a server-sent event stream:
  *   event: sources  { passages: [{ n, file, ref, content, score, similarity }] }
@@ -71,6 +75,7 @@ const bodySchema = z.object({
     )
     .max(6, "history is limited to 6 turns")
     .default([]),
+  stt_ms: z.number().int().min(0).max(120_000).optional(),
 });
 
 export type ChatErrorCode =
@@ -168,6 +173,7 @@ export async function POST(request: Request): Promise<Response> {
     model: llm.model,
     input_tokens: null,
     output_tokens: null,
+    stt_ms: parsed.data.stt_ms ?? null,
     embed_ms: null,
     search_ms: null,
     first_token_ms: null,
@@ -225,12 +231,14 @@ export async function POST(request: Request): Promise<Response> {
       };
 
       try {
-        const embedded = await embedQuery(question, { signal });
+        // Diacritics are dropped for search only; the model still sees the question as asked.
+        const searchText = stripArabicDiacritics(searchQuery(question, history));
+        const embedded = await embedQuery(searchText, { signal });
         log.embed_ms = embedded.ms;
 
         stage = "search";
         const searchStarted = performance.now();
-        const passages: Passage[] = await searchPassages(embedded.embedding, question);
+        const passages: Passage[] = await searchPassages(embedded.embedding, searchText);
         log.search_ms = Math.round(performance.now() - searchStarted);
         log.top_similarity = topSimilarity(passages);
 
@@ -267,7 +275,7 @@ export async function POST(request: Request): Promise<Response> {
         stage = "llm";
         const llmStarted = performance.now();
         let answerKind: AnswerKind = "llm";
-        const system = buildSystemPrompt(lang);
+        const system = buildSystemPrompt(lang, loadBookableSessions());
         const messages: LlmMessage[] = [...history, { role: "user", content: buildUserMessage(question, passages) }];
         const toolCtx = { supabase: getSupabase, signal };
         const toolCalls = log.tool_calls ?? [];
