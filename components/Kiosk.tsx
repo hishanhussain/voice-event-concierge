@@ -24,7 +24,7 @@ import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
 import { matchConfirmIntent } from "@/lib/voice/confirmIntent";
-import { createSentenceSplitter } from "@/lib/voice/sentences";
+import { createSentenceSplitter, splitSentences } from "@/lib/voice/sentences";
 import { createSpeaker, type Speaker, type TtsMode } from "@/lib/voice/speak";
 
 /** Same caps as /api/chat (CLAUDE.md). */
@@ -205,7 +205,13 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
       },
     });
     speaker.current = s;
+    // iOS plays nothing until the page makes a sound inside a tap: unlock on the first one.
+    const unlock = () => s.unlock();
+    document.addEventListener("click", unlock, true);
+    document.addEventListener("touchend", unlock, true);
     return () => {
+      document.removeEventListener("click", unlock, true);
+      document.removeEventListener("touchend", unlock, true);
       s.dispose();
       if (speaker.current === s) speaker.current = null;
     };
@@ -243,6 +249,16 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
     speechTurn.current = null;
     speaker.current?.cancel();
     speaker.current?.enqueue(text, lang, { onStart: (spoken) => setCaption({ text: spoken, lang }) });
+  }
+
+  /** Reads a finished answer aloud again (the Listen button). A tap, so it works on iOS too. */
+  function listen(turn: Turn) {
+    speechTurn.current = null;
+    speaker.current?.cancel();
+    speaker.current?.unlock();
+    for (const sentence of splitSentences(turn.answer)) {
+      speaker.current?.enqueue(sentence, turn.lang, { onStart: (spoken) => setCaption({ text: spoken, lang: turn.lang }) });
+    }
   }
 
   function update(id: number, change: (turn: Turn) => Turn) {
@@ -600,6 +616,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
                   uiLang={uiLang}
                   onOpenSource={(n) => setOpenSource({ turnId: turn.id, n })}
                   onRetry={() => retry(turn)}
+                  onListen={() => listen(turn)}
                 >
                   {turn.booking && (
                     <BookingCard

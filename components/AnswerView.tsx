@@ -29,6 +29,8 @@ type Props = {
   uiLang: Lang;
   onOpenSource: (n: number) => void;
   onRetry: () => void;
+  /** Reads the finished answer aloud. */
+  onListen?: () => void;
   /** Shown under the answer text, e.g. the booking card. */
   children?: ReactNode;
 };
@@ -52,7 +54,7 @@ function Dots() {
  * chips that open source n. The chip's visible pill is small so the text
  * stays readable, but its touch area is a full 56px square.
  */
-export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Props) {
+export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, children }: Props) {
   const t = UI_TEXT[turn.lang];
   const streaming = turn.status === "answering";
   const byN = new Map(turn.sources.map((p) => [p.n, p]));
@@ -113,6 +115,20 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
               <span aria-hidden="true" className="ms-1 inline-block h-7 w-1 animate-pulse bg-teal-700 align-middle" />
             )}
           </p>
+        )}
+
+        {onListen && turn.status === "done" && turn.answer !== "" && (
+          <button
+            type="button"
+            onClick={onListen}
+            className="flex min-h-12 items-center gap-2 self-start rounded-full border-2 border-teal-800 px-4 text-base font-semibold text-teal-900 transition-colors hover:bg-teal-50 active:bg-teal-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 5 6 9H3v6h3l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            {t.listen}
+          </button>
         )}
 
         {turn.status === "error" && (
