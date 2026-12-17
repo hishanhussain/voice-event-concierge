@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/lang";
 import type { Passage } from "@/lib/search";
+import type { BookableSession } from "@/lib/tools/data";
 
 /** Every prompt and fixed answer lives here, never inline in a route (CLAUDE.md). */
 
@@ -37,7 +38,23 @@ const TIME_RULE: Record<Lang, string> = {
     'in words, and never use 24-hour times. For a range write "01:30 م إلى 03:00 م".',
 };
 
-export function buildSystemPrompt(lang: Lang): string {
+/** "13:30" -> "01:30 PM" (en) or "01:30 م" (ar), the form TIME_RULE asks for. */
+export function spokenTime(hhmm: string, lang: Lang): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const pm = h >= 12;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const suffix = lang === "ar" ? (pm ? "م" : "ص") : pm ? "PM" : "AM";
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+const RANGE_WORD: Record<Lang, string> = { en: "to", ar: "إلى" };
+
+/** "2027-03-17" -> "Wednesday". */
+function weekday(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+}
+
+export function buildSystemPrompt(lang: Lang, bookable: BookableSession[] = []): string {
   return [
     "You are the voice concierge at a kiosk for the Dunebridge Tech Summit 2027,",
     "held on 17 and 18 March 2027 (Gulf Standard Time). Visitors speak to you and",
@@ -67,9 +84,24 @@ export function buildSystemPrompt(lang: Lang): string {
     "  If a tool finds nothing, that is the answer to that part: do not guess.",
     "",
     "Booking:",
+    "- Only these sessions take bookings:",
+    ...bookable.map(
+      (b) =>
+        `  ${b.session_id}: ${b.title}, ${weekday(b.date)} ${b.date}, ` +
+        `${spokenTime(b.start_time, lang)} ${RANGE_WORD[lang]} ${spokenTime(b.end_time, lang)}`,
+    ),
     "- Call propose_booking only when the visitor clearly asks to book, reserve or",
-    "  register for a session, with that session's id (e.g. \"D2-08\"). If you do not",
-    "  know the id, call find_sessions first.",
+    "  register for a session, with that session's id (e.g. \"D2-08\").",
+    "- A request to book is not a question, so the Help Desk sentence below never",
+    "  answers it.",
+    "- Before calling propose_booking, check that the visitor picked one session:",
+    "  by its title, id, speaker, day or time, or by choosing from a list you gave.",
+    "  If their words fit more than one session in the list above, do not call",
+    "  propose_booking, even if the passages show only one of them. Name each one",
+    "  that fits with its day and time, and ask which one they want. You may name",
+    "  them without a citation. Example: \"I want to book a seat in the workshop\"",
+    "  fits every workshop, so ask which one. When they answer, use the earlier",
+    "  turns to tell which session they mean, then call propose_booking.",
     "- propose_booking does not book. It shows a card; the visitor books by tapping",
     "  Confirm or saying yes. You cannot make, confirm or cancel a booking, so never",
     "  say a seat is booked or reserved, and never invent a booking code.",

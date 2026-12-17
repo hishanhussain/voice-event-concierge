@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseCsv } from "@/lib/csv";
+import { parseAgenda } from "@/scripts/agenda";
 
 /**
  * Read-only access to files in data/ for the tools, each read once per server
@@ -76,4 +77,26 @@ let speakers: Speaker[] | undefined;
 export function loadSpeakers(): Speaker[] {
   speakers ??= parseSpeakers(readDataFile("speakers.md"));
   return speakers;
+}
+
+/** A session that takes bookings (it has a seat limit). */
+export type BookableSession = {
+  session_id: string;
+  title: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+};
+
+let bookable: BookableSession[] | undefined;
+/**
+ * The sessions that take bookings (the two workshops), from data/agenda.csv and
+ * SEAT_LIMITS, the same source the `sessions` table was seeded from. The system
+ * prompt lists them so the model knows every choice without a tool call.
+ */
+export function loadBookableSessions(): BookableSession[] {
+  bookable ??= parseAgenda(readDataFile("agenda.csv"))
+    .filter((s) => s.seat_limit !== null)
+    .map(({ session_id, title, date, start_time, end_time }) => ({ session_id, title, date, start_time, end_time }));
+  return bookable;
 }

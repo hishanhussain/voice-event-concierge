@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   // lib/tools reads these at runtime (lib/tools/data.ts); ship them with the chat route.
   outputFileTracingIncludes: {
-    "/api/chat": ["./data/exhibitors.csv", "./data/speakers.md"],
+    "/api/chat": ["./data/agenda.csv", "./data/exhibitors.csv", "./data/speakers.md"],
   },
   turbopack: {
     rules: {

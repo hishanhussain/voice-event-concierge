@@ -261,6 +261,9 @@ describe("propose_booking", () => {
     // The model is told nothing is booked, and gets the session as a source to cite.
     expect(result.note).toMatch(/Nothing is booked yet/);
     expect(result.note).toMatch(/Never say the seat is booked/);
+    // 13:30-15:00, already in the spoken form, so the model does not convert it.
+    expect(result.note).toContain('"01:30 PM to 03:00 PM" in English');
+    expect(result.note).toContain('"01:30 م إلى 03:00 م" in Arabic');
     expect(result.sources[0]).toMatchObject({ file: "agenda.csv", ref: "D2-08" });
   });
 

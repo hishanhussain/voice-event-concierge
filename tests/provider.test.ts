@@ -1,3 +1,4 @@
+import { APIConnectionError, APIConnectionTimeoutError } from "groq-sdk";
 import { describe, expect, it, vi } from "vitest";
 import {
   AnthropicProvider,
@@ -85,6 +86,29 @@ describe("GroqProvider", () => {
 
     expect(err).toBeInstanceOf(LlmError);
     expect(err).toMatchObject({ kind: "rate_limit", provider: "groq", status: 429 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries once when the connection fails before the stream opens", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let calls = 0;
+    const { client, create } = fakeGroq(async () => {
+      calls += 1;
+      if (calls === 1) throw new APIConnectionError({ message: "Connection error." });
+      return fromArray([{ choices: [{ delta: { content: "Hall B [3]." } }] }]);
+    });
+    const groq = new GroqProvider({ apiKey: "k", model: "m", client });
+    const events = await collect(groq.stream(request));
+    expect(events[0]).toEqual({ type: "text", text: "Hall B [3]." });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a timeout (Groq may have done the work)", async () => {
+    const { client, create } = fakeGroq(async () => {
+      throw new APIConnectionTimeoutError();
+    });
+    const groq = new GroqProvider({ apiKey: "k", model: "m", client });
+    await expect(collect(groq.stream(request))).rejects.toBeInstanceOf(LlmError);
     expect(create).toHaveBeenCalledTimes(1);
   });
 

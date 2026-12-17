@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerView, type Turn } from "@/components/AnswerView";
 import { BookingCard } from "@/components/BookingCard";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { MicButton, type VoiceTranscript } from "@/components/MicButton";
 import { SourceCard } from "@/components/SourceCard";
 import { SuggestedQuestions } from "@/components/SuggestedQuestions";
 import {
@@ -21,6 +22,8 @@ import { UI_TEXT } from "@/lib/ui-text";
 const MAX_QUESTION_CHARS = 500;
 const MAX_HISTORY_TURNS = 3; // 3 questions + 3 answers = the route's 6-message limit
 const MAX_HISTORY_CHARS = 2_000;
+/** How long a spoken question stays in the input box before it is sent. */
+const TRANSCRIPT_SHOW_MS = 700;
 
 type HistoryMessage = { role: "user" | "assistant"; content: string };
 
@@ -39,19 +42,21 @@ function buildHistory(turns: Turn[]): HistoryMessage[] {
  * The kiosk screen: header with language toggle, the conversation, suggested
  * questions and a text box. Portrait screens (1080x1920) stack the
  * suggestions under the conversation; landscape laptops put them in a side
- * column. Voice (M9, M10) plugs in here later.
+ * column. The mic (M9) fills the input box with the transcript, then asks.
  */
 export function Kiosk() {
   const [uiLang, setUiLang] = useState<Lang>("en");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [openSource, setOpenSource] = useState<{ turnId: number; n: number } | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const t = UI_TEXT[uiLang];
   const tooLong = draft.trim().length > MAX_QUESTION_CHARS;
@@ -76,13 +81,21 @@ export function Kiosk() {
     if (!openSource && dialog.open) dialog.close();
   }, [openSource]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      clearTimeout(sendTimer.current);
+    },
+    [],
+  );
 
   function update(id: number, change: (turn: Turn) => Turn) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? change(turn) : turn)));
   }
 
-  async function ask(raw: string) {
+  /** `voice` is set for a spoken question: its STT time is logged, and Whisper's language breaks ties. */
+  async function ask(raw: string, voice?: { sttMs: number | null; lang: Lang | null }) {
+    clearTimeout(sendTimer.current);
     const question = raw.trim();
     if (question === "" || question.length > MAX_QUESTION_CHARS) return;
 
@@ -92,7 +105,8 @@ export function Kiosk() {
     abortRef.current = controller;
 
     const id = nextId.current++;
-    const lang = detectLang(question, uiLang);
+    const hintLang = voice?.lang ?? uiLang;
+    const lang = detectLang(question, hintLang);
     const text = UI_TEXT[lang];
     const history = buildHistory(turns);
     stickToBottom.current = true;
@@ -111,7 +125,12 @@ export function Kiosk() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, lang: uiLang, history }),
+        body: JSON.stringify({
+          question,
+          lang: hintLang,
+          history,
+          ...(voice?.sttMs != null ? { stt_ms: Math.round(voice.sttMs) } : {}),
+        }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -208,7 +227,16 @@ export function Kiosk() {
     void ask(turn.question);
   }
 
+  /** Show the words in the input box for a moment, so the visitor sees what was heard, then ask. */
+  function onTranscript(t: VoiceTranscript) {
+    const question = t.text.slice(0, MAX_QUESTION_CHARS);
+    setDraft(question);
+    clearTimeout(sendTimer.current);
+    sendTimer.current = setTimeout(() => void ask(question, { sttMs: t.sttMs, lang: t.lang }), TRANSCRIPT_SHOW_MS);
+  }
+
   function startOver() {
+    clearTimeout(sendTimer.current);
     abortRef.current?.abort();
     abortRef.current = null;
     setTurns([]);
@@ -297,6 +325,16 @@ export function Kiosk() {
         className="flex flex-col gap-2 border-t border-stone-200 bg-white px-6 py-4"
       >
         <div className="flex gap-3">
+          <MicButton
+            lang={uiLang}
+            onTranscript={onTranscript}
+            onInterim={setDraft}
+            onStart={() => {
+              clearTimeout(sendTimer.current);
+              setDraft("");
+            }}
+            onStatus={setVoiceStatus}
+          />
           <label htmlFor="question" className="sr-only">
             {t.inputLabel}
           </label>
@@ -321,6 +359,9 @@ export function Kiosk() {
             {t.send}
           </button>
         </div>
+        <p aria-live="polite" className="min-h-0 px-6 text-base text-stone-700 empty:hidden">
+          {voiceStatus ?? ""}
+        </p>
         {tooLong && (
           <p id="question-error" className="px-6 text-base text-amber-800">
             {t.tooLong(MAX_QUESTION_CHARS)}

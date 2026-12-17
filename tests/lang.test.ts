@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLang, dirFor, hasArabicScript } from "@/lib/lang";
+import { detectLang, dirFor, hasArabicScript, stripArabicDiacritics } from "@/lib/lang";
 
 describe("detectLang", () => {
   it.each([
@@ -57,5 +57,15 @@ describe("dirFor", () => {
   it("is rtl for Arabic and ltr for English", () => {
     expect(dirFor("ar")).toBe("rtl");
     expect(dirFor("en")).toBe("ltr");
+  });
+});
+
+describe("stripArabicDiacritics", () => {
+  it("removes tashkeel and tatweel, and leaves letters, digits and Latin text alone", () => {
+    expect(stripArabicDiacritics("مَتَا الْكَلِمَاتِ الْكِتَامِيَاتِ")).toBe("متا الكلمات الكتاميات");
+    expect(stripArabicDiacritics("الخِتَامِيَّةُ")).toBe("الختامية");
+    expect(stripArabicDiacritics("القاعـــة")).toBe("القاعة");
+    expect(stripArabicDiacritics("جناح B04 في Hall B، الساعة ١٢:٣٠")).toBe("جناح B04 في Hall B، الساعة ١٢:٣٠");
+    expect(stripArabicDiacritics("Where is the café?")).toBe("Where is the café?");
   });
 });

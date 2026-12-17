@@ -133,3 +133,13 @@ export function isBelowGuard(passages: Passage[], min = MIN_TOP_SIMILARITY): boo
   const top = topSimilarity(passages);
   return top === null || top < min;
 }
+
+/**
+ * What to search for. A follow-up like "the second one" means nothing on its
+ * own and would fall under the low-score guard, so with history the visitor's
+ * previous question is searched along with it.
+ */
+export function searchQuery(question: string, history: { role: "user" | "assistant"; content: string }[]): string {
+  const previous = history.findLast((turn) => turn.role === "user")?.content;
+  return previous ? `${previous.slice(0, 500)}\n${question}` : question;
+}

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAgenda } from "@/scripts/agenda";
-import { parseExhibitors, parseSpeakers } from "@/lib/tools/data";
+import { loadBookableSessions, parseExhibitors, parseSpeakers } from "@/lib/tools/data";
+import { buildSystemPrompt, spokenTime } from "@/lib/llm/prompts";
 import {
   filterExhibitors,
   findExhibitor,
@@ -438,5 +439,36 @@ describe("tool registry", () => {
     };
     const out = await runToolCall({ id: "c1", name: "find_sessions", input: {} }, failing);
     expect(out).toEqual({ ok: false, name: "find_sessions", error: "The lookup failed. Answer from the passages you have." });
+  });
+});
+
+describe("spokenTime", () => {
+  it.each([
+    ["09:00", "en", "09:00 AM"],
+    ["12:30", "en", "12:30 PM"],
+    ["15:30", "en", "03:30 PM"],
+    ["00:15", "en", "12:15 AM"],
+    ["15:30", "ar", "03:30 م"],
+    ["09:00", "ar", "09:00 ص"],
+  ] as const)("%s in %s is %s", (time, lang, expected) => {
+    expect(spokenTime(time, lang)).toBe(expected);
+  });
+});
+
+describe("bookable sessions in the system prompt", () => {
+  it("loads the two workshops from data/agenda.csv", () => {
+    expect(loadBookableSessions().map((s) => s.session_id)).toEqual(["D1-09", "D2-08"]);
+  });
+
+  it("lists every bookable session with day and time, and says to ask when several fit", () => {
+    const en = buildSystemPrompt("en", loadBookableSessions());
+    expect(en).toContain(
+      "D1-09: Workshop: Build a chatbot with retrieval in 90 minutes, Wednesday 2027-03-17, 01:30 PM to 03:00 PM",
+    );
+    expect(en).toContain("D2-08: Workshop: Prompt and eval clinic, Thursday 2027-03-18, 01:30 PM to 03:00 PM");
+    const prompt = buildSystemPrompt("ar", loadBookableSessions());
+    expect(prompt).toContain("D2-08: Workshop: Prompt and eval clinic, Thursday 2027-03-18, 01:30 م إلى 03:00 م");
+    expect(prompt).toMatch(/fits every workshop, so ask which one/);
+    expect(prompt).toMatch(/never\n\s+answers it/);
   });
 });

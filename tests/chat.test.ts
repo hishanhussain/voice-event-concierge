@@ -171,6 +171,29 @@ describe("POST /api/chat", () => {
     expect(JSON.stringify(row)).not.toContain("lunch");
   });
 
+  it("logs stt_ms for a spoken question, and null for a typed one", async () => {
+    await ask({ question: "When are the closing remarks?", stt_ms: 412 });
+    expect(loggedRow().stt_ms).toBe(412);
+
+    mocks.insert.mockClear();
+    await ask({ question: "When are the closing remarks?" });
+    expect(loggedRow().stt_ms).toBeNull();
+  });
+
+  it("rejects a bad stt_ms with 400", async () => {
+    const res = await post({ question: "When are the closing remarks?", stt_ms: -5 });
+    expect(res.status).toBe(400);
+  });
+
+  it("searches without Arabic diacritics but gives the model the question as asked", async () => {
+    await ask({ question: "مَتَى الْكَلِمَةُ الْخِتَامِيَّةُ؟" });
+
+    expect(mocks.embedQuery).toHaveBeenCalledWith("متى الكلمة الختامية؟", expect.anything());
+    expect(mocks.rpc).toHaveBeenCalledWith("hybrid_search", expect.objectContaining({ query_text: "متى الكلمة الختامية؟" }));
+    const llm = mocks.llm as ReturnType<typeof fakeLlm>;
+    expect(llm.calls[0]?.messages.at(-1)?.content).toContain("مَتَى الْكَلِمَةُ الْخِتَامِيَّةُ؟");
+  });
+
   it("answers an Arabic question in Arabic and logs lang ar", async () => {
     await ask({ question: "أين غرفة الصلاة؟" });
 
@@ -189,6 +212,20 @@ describe("POST /api/chat", () => {
     const llm = mocks.llm as ReturnType<typeof fakeLlm>;
     expect(llm.calls[0]?.messages.slice(0, 2)).toEqual(history);
     expect(llm.calls[0]?.messages).toHaveLength(3);
+  });
+
+  it("searches a follow-up together with the visitor's previous question", async () => {
+    const history = [
+      { role: "user", content: "I want to book a seat in the workshop" },
+      { role: "assistant", content: "There are two workshops. Which one would you like?" },
+    ];
+    await ask({ question: "The second one, please", history });
+
+    const searched = "I want to book a seat in the workshop\nThe second one, please";
+    expect(mocks.embedQuery).toHaveBeenCalledWith(searched, expect.anything());
+    expect(mocks.rpc).toHaveBeenCalledWith("hybrid_search", expect.objectContaining({ query_text: searched }));
+    const llm = mocks.llm as ReturnType<typeof fakeLlm>;
+    expect(llm.calls[0]?.messages.at(-1)?.content).toContain("Question: The second one, please");
   });
 
   it.each([
