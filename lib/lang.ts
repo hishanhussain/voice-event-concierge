@@ -53,14 +53,17 @@ export function stripArabicDiacritics(text: string): string {
 
 /**
  * Persian and Urdu letter forms that Whisper sometimes writes in Arabic
- * ("الکلمات" with keheh ک, farsi yeh ی), mapped to the Arabic letters the
+ * ("الکلمات" with keheh ک, farsi yeh ی, "ديسپليس" with peh پ), mapped to the Arabic letters the
  * event data uses, so search and the model see ordinary Arabic.
  */
 export function normalizeArabicLetters(text: string): string {
   return text
     .replace(/[\u06A9\u06AA]/g, "\u0643") // ک ڪ -> ك
     .replace(/[\u06CC\u06D0]/g, "\u064A") // ی ې -> ي
-    .replace(/\u06C1/g, "\u0647"); // ہ -> ه
+    .replace(/\u06C1/g, "\u0647") // ہ -> ه
+    .replace(/\u067E/g, "\u0628") // پ -> ب ("ديسپليس")
+    .replace(/\u0686/g, "\u062C") // چ -> ج
+    .replace(/\u0698/g, "\u0632"); // ژ -> ز
 }
 
 /** The `dir` attribute for a whole screen in this language. */

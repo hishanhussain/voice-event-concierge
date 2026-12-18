@@ -33,13 +33,15 @@ import { retryOnNetworkError } from "@/lib/net";
  * Added to the score of the screen's language when English and Arabic are
  * compared (avg_logprob units). Uneven on purpose: every visitor starts on
  * English, so an English screen says little; switching to Arabic is a choice.
- * Phone tests (debug_log, 18 Dec 2026): «أين جناح Lumen Displays؟» came back
- * as English "I'm Jana Lumen displays." with the Arabic pass 0.57 behind (the
- * English brand name drags Arabic down); real English was at least 1.06 ahead
- * of its Arabic pass. 0.8 on an Arabic screen turns the first into Arabic and
- * keeps the second English.
+ *
+ * Phone tests (debug_log, 18 Dec 2026), Arabic screen: «أين جناح Lumen
+ * Displays؟» came back as English with the Arabic pass 0.15 behind (the brand
+ * name drags Arabic down), and an English question came back as "Indonesian"
+ * with its Arabic pass 0.72 behind. 0.5 sits between the two. Real English
+ * elsewhere was 1.06 to 1.74 ahead. Tuned on a handful of clips: retune from
+ * debug_log and the M12 eval audio.
  */
-export const HINT_BONUS: Record<Lang, number> = { en: 0.1, ar: 0.8 };
+export const HINT_BONUS: Record<Lang, number> = { en: 0.1, ar: 0.5 };
 
 /**
  * Added to Arabic when Whisper named neither English nor Arabic. English
@@ -47,7 +49,9 @@ export const HINT_BONUS: Record<Lang, number> = { en: 0.1, ar: 0.8 };
  * -0.24, Arabic at least 1.0 behind). Gulf Arabic came back as Icelandic and
  * Hindi written in Latin letters ("Mata alkalimat..."), with the forced-Arabic
  * pass 0.07 to 0.19 behind; 0.3 turns those into Arabic and leaves real English
- * far ahead. See debug_log to retune.
+ * far ahead. Not added to the Arabic screen's bonus: Arabic gets the larger of
+ * the two (both together turned an English question into Arabic). See
+ * debug_log to retune.
  */
 export const MISHEARD_AR_BONUS = 0.3;
 
@@ -235,8 +239,13 @@ export async function transcribe(
   let scores: Record<string, number> | null = null;
   // A guess of any other language on an English/Arabic kiosk is nearly always misheard Arabic.
   const misheard = !namedEnOrAr(first.language);
-  const score = (lang: Lang, parsed: Verbose) =>
-    confidence(parsed) + (options.hint === lang ? HINT_BONUS[lang] : 0) + (lang === "ar" && misheard ? MISHEARD_AR_BONUS : 0);
+  const bonus = (lang: Lang) =>
+    lang === "ar"
+      ? Math.max(options.hint === "ar" ? HINT_BONUS.ar : 0, misheard ? MISHEARD_AR_BONUS : 0)
+      : options.hint === "en"
+        ? HINT_BONUS.en
+        : 0;
+  const score = (lang: Lang, parsed: Verbose) => confidence(parsed) + bonus(lang);
 
   if (needsRecheck(first.language, firstText)) {
     const tries = await Promise.allSettled((["ar", "en"] as const).map(async (lang) => ({ lang, parsed: await call(lang) })));

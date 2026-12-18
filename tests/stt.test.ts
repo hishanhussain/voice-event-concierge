@@ -276,13 +276,20 @@ describe("POST /api/stt", () => {
       });
     });
 
-    // Real clip of «أين جناح Lumen Displays؟» (debug_log, 18 Dec 2026): Whisper wrote English
-    // "I'm Jana Lumen displays." and the Arabic pass was 0.57 behind (raw scores).
+    // Real clip of «أين جناح Lumen Displays؟» on the Arabic screen (debug_log, 18 Dec 2026):
+    // Whisper said English, the Arabic pass was 0.15 behind (raw scores).
     it("lets an Arabic screen decide a mixed Arabic + brand-name question", async () => {
-      answer(enOf("I'm Jana Lumen displays.", -0.444), arOf("أين جناح Lumen Displays؟", -1.008));
+      answer(enOf("Ina Jana Lumen displays", -0.437), arOf("أين جناح لومن ديسبليس", -0.59));
       expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "ar" });
       // On the English screen (where everyone starts) it stays English: a known limit.
       expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    // Real clip: an English question on the Arabic screen that Whisper called Indonesian, its
+    // Arabic pass ("where is the house?") 0.72 behind. Both bonuses together made it Arabic.
+    it("keeps English on an Arabic screen even when Whisper names another language", async () => {
+      answer(verbose("Where is the hall?", "Indonesian", { segments: [seg("Where is the hall?", -0.441)] }), arOf("أين يوجد المنزل؟", -1.159));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "en" });
     });
 
     it("keeps real English on an Arabic screen", async () => {

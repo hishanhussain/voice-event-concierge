@@ -64,6 +64,7 @@ describe("normalizeArabicLetters", () => {
   it("maps Persian and Urdu letter forms to Arabic and leaves the rest alone", () => {
     expect(normalizeArabicLetters("مطا الکلمات الختامیة")).toBe("مطا الكلمات الختامية");
     expect(normalizeArabicLetters("ہال B")).toBe("هال B");
+    expect(normalizeArabicLetters("لمن ديسپليس")).toBe("لمن ديسبليس");
     expect(normalizeArabicLetters("أين جناح Lumen Displays؟")).toBe("أين جناح Lumen Displays؟");
   });
 });
