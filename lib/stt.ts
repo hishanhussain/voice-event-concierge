@@ -19,7 +19,17 @@ import { retryOnNetworkError } from "@/lib/net";
  * Latin nor Arabic, the clip is transcribed again twice, in parallel, forced to
  * Arabic and to English, and the one Whisper is surer of wins (mean segment
  * avg_logprob). That costs two extra requests, only on those clips.
+ *
+ * Whisper also hears short Gulf Arabic phone clips as English, and then
+ * writes an English translation of what was said. So every clip that comes
+ * back English is transcribed once more, forced to Arabic, and the surer of
+ * the two wins. The screen's language (`hint`) gets HINT_BONUS on its side,
+ * which settles close calls the way the visitor expects. One extra request
+ * on English clips only (about 0.2 s); Arabic clips still cost one.
  */
+
+/** Added to the score of the screen's language when English and Arabic are compared (avg_logprob units). */
+export const HINT_BONUS = 0.1;
 
 /** Caps from CLAUDE.md. */
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
@@ -46,7 +56,7 @@ export type SttResult = {
   lang: Lang;
   /** Whisper's own language name, for debugging. */
   detected: string | null;
-  /** Set when the first guess was in another script and the clip was rechecked as Arabic and English. */
+  /** Set when the clip was transcribed again with a forced language and the two were compared. */
   rechecked: boolean;
   durationS: number | null;
   ms: number;
@@ -139,9 +149,19 @@ function spokenText(parsed: Verbose): string {
   return stripArabicDiacritics(text).trim();
 }
 
+/** True if the text has an Arabic letter: a forced-Arabic pass that wrote none heard no Arabic. */
+const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
+
 export async function transcribe(
   audio: Blob,
-  options: { apiKey: string; model: string; signal?: AbortSignal; client?: GroqAudioClient },
+  options: {
+    apiKey: string;
+    model: string;
+    signal?: AbortSignal;
+    client?: GroqAudioClient;
+    /** The language on the screen: a small tie-break when English and Arabic are close. */
+    hint?: Lang;
+  },
 ): Promise<SttResult> {
   const client = options.client ?? new Groq({ apiKey: options.apiKey, maxRetries: 0, timeout: STT_TIMEOUT_MS });
   const file = new File([audio], `clip.${extensionFor(audio.type)}`, { type: audio.type || "audio/webm" });
@@ -199,6 +219,28 @@ export async function transcribe(
       ok.map((x) => `${x.lang}=${confidence(x.parsed).toFixed(3)}`).join(" "),
       best ? `-> ${best.lang}` : "-> both failed, kept the first guess",
     );
+  } else if (chosen.lang === "en") {
+    // Possibly Arabic heard as English and translated: try it as Arabic and keep the surer one.
+    let ar: Verbose | null = null;
+    try {
+      ar = await call("ar");
+    } catch (err) {
+      // Keep the English result; a limit on this second request must not lose the question.
+      console.info("/api/stt: Arabic recheck failed:", err instanceof SttError ? err.kind : "error");
+    }
+    if (ar) {
+      const arText = spokenText(ar);
+      const bonus = (lang: Lang) => (options.hint === lang ? HINT_BONUS : 0);
+      const enScore = confidence(chosen.parsed) + bonus("en");
+      const arScore = ARABIC_LETTER.test(arText) ? confidence(ar) + bonus("ar") : Number.NEGATIVE_INFINITY;
+      rechecked = true;
+      if (arScore > enScore) chosen = { parsed: ar, text: arText, lang: "ar" };
+      // Language names and scores only: never the visitor's words (CLAUDE.md).
+      console.info(
+        `/api/stt: Whisper heard ${first.language ?? "?"}; hint=${options.hint ?? "-"}`,
+        `en=${enScore.toFixed(3)} ar=${arScore.toFixed(3)} -> ${chosen.lang}`,
+      );
+    }
   }
 
   return {

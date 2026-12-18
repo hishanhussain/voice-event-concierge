@@ -215,7 +215,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus, on
     request.current = controller;
     let res: TranscribeResult;
     try {
-      res = await postClip(clip, { signal: controller.signal });
+      res = await postClip(clip, { signal: controller.signal, lang });
     } catch {
       return; // aborted by a cancel
     }

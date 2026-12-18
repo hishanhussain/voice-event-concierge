@@ -39,6 +39,7 @@ describe("postClip", () => {
     const form = init.body as FormData;
     expect(form.get("audio")).toBeInstanceOf(Blob);
     expect(form.get("duration_ms")).toBe("2400");
+    expect(form.get("lang")).toBeNull(); // only sent when the kiosk passes the screen language
   });
 
   it.each(["rate_limited", "billing", "not_configured", "failed"])("falls back to Web Speech on %s", async (code) => {

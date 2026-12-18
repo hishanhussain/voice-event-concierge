@@ -5,7 +5,8 @@ import { checkRateLimit } from "@/lib/ratelimit";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, SttError, transcribe } from "@/lib/stt";
 
 /**
- * POST /api/stt  multipart/form-data: audio (the clip), duration_ms (optional, as recorded)
+ * POST /api/stt  multipart/form-data: audio (the clip), duration_ms (optional, as recorded),
+ *                lang (optional, en | ar: the screen language, a tie-break only)
  *
  *   200 { text, lang, ms }    lang is "en" or "ar"; ms is the Groq Whisper call time,
  *                             which the kiosk sends on to /api/chat as stt_ms.
@@ -42,6 +43,8 @@ const fieldsSchema = z.object({
     .min(0)
     .max(MAX_AUDIO_SECONDS * 1_000 + DURATION_TOLERANCE_MS, `clip is over ${MAX_AUDIO_SECONDS} s`)
     .optional(),
+  /** The screen's language, a tie-break for Whisper's language guess. Anything else is ignored. */
+  lang: z.enum(["en", "ar"]).optional().catch(undefined),
 });
 
 function fail(status: number, code: SttErrorCode, error: string): Response {
@@ -86,7 +89,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!isAudioType(audio.type)) return fail(400, "invalid", `audio: unsupported type ${audio.type}`);
 
-  const fields = fieldsSchema.safeParse({ duration_ms: form.get("duration_ms") ?? undefined });
+  const fields = fieldsSchema.safeParse({
+    duration_ms: form.get("duration_ms") ?? undefined,
+    lang: form.get("lang") ?? undefined,
+  });
   if (!fields.success) {
     const issue = fields.error.issues[0];
     const tooLong = issue?.code === "too_big";
@@ -98,6 +104,7 @@ export async function POST(request: Request): Promise<Response> {
       apiKey: env.GROQ_API_KEY,
       model: env.GROQ_STT_MODEL,
       signal: request.signal,
+      hint: fields.data.lang,
     });
     return Response.json({ text: result.text, lang: result.lang, ms: result.ms });
   } catch (err) {
