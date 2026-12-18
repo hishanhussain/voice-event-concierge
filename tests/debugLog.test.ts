@@ -33,19 +33,11 @@ describe("debug_log", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
-  it("writes the row when DEBUG_LOG=1 on a preview or local server", async () => {
+  it.each(["development", "preview", "production"])("writes the row when DEBUG_LOG=1 on %s", async (env) => {
     mocks.env.mockReturnValue({ DEBUG_LOG: true });
-    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_ENV", env);
     await writeDebugLog(ROW);
     expect(mocks.insert).toHaveBeenCalledWith(ROW);
-  });
-
-  it("never writes on Vercel production, whatever DEBUG_LOG says", async () => {
-    mocks.env.mockReturnValue({ DEBUG_LOG: true });
-    vi.stubEnv("VERCEL_ENV", "production");
-    expect(debugLogEnabled()).toBe(false);
-    await writeDebugLog(ROW);
-    expect(mocks.insert).not.toHaveBeenCalled();
   });
 
   it("is off when the env cannot be read", () => {

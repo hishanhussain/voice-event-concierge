@@ -452,6 +452,7 @@ Read CLAUDE.md and PLAN.md, and the latest file in eval/results. We are on M14 F
 - `.github/workflows/ci.yml`: typecheck, lint, Vitest, ingest pytest, and `run_eval.py --quick` against a preview deployment only when secrets are present.
 - `.github/workflows/keepalive.yml`: daily `curl` to `/api/health?deep=1`, which runs one search query so Supabase counts it as activity.
 - Vercel production env vars set; deploy; check the live URL on a phone and on a laptop.
+- Turn the test-only `DEBUG_LOG` off on Vercel Production (it stores what visitors say), and decide whether to keep it on Preview.
 
 **Files:** `lib/ratelimit.ts`, routes, `components/ErrorState.tsx`, `.github/workflows/ci.yml`, `.github/workflows/keepalive.yml`, `app/api/health/route.ts`, `tests/ratelimit.test.ts`.
 

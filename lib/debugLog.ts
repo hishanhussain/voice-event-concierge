@@ -7,8 +7,9 @@ import { getSupabase } from "@/lib/supabase";
 /**
  * Test-only transcript log (migration 0006). Unlike request_log, it keeps what
  * the visitor said and the answer, so voice tests can be checked word by word.
- * Written only when DEBUG_LOG=1, and never on a Vercel production deployment,
- * whatever DEBUG_LOG says. Rows are deleted after 7 days.
+ * Written only when DEBUG_LOG=1, on any server (local, preview or production:
+ * kept on while the later milestones are built; M15 turns it off on
+ * production before the public demo). Rows are deleted after 7 days.
  */
 
 export type DebugLogRow =
@@ -34,7 +35,6 @@ export type DebugLogRow =
     };
 
 export function debugLogEnabled(): boolean {
-  if (process.env.VERCEL_ENV === "production") return false;
   try {
     return getEnv().DEBUG_LOG;
   } catch {
