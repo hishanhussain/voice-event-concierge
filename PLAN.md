@@ -23,7 +23,7 @@
 - [x] M8 Booking
 - [x] M9 Voice in
 - [x] M10 Voice out
-- [ ] M11 Kiosk mode
+- [x] M11 Kiosk mode
 - [ ] M12 Eval set
 - [ ] M13 Eval script
 - [ ] M14 Fix, compare and measure latency
