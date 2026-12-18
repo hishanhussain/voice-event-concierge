@@ -276,6 +276,26 @@ describe("POST /api/stt", () => {
       });
     });
 
+    // Real clip of «أين جناح Lumen Displays؟» (debug_log, 18 Dec 2026): Whisper wrote English
+    // "I'm Jana Lumen displays." and the Arabic pass was 0.57 behind (raw scores).
+    it("lets an Arabic screen decide a mixed Arabic + brand-name question", async () => {
+      answer(enOf("I'm Jana Lumen displays.", -0.444), arOf("أين جناح Lumen Displays؟", -1.008));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "ar" });
+      // On the English screen (where everyone starts) it stays English: a known limit.
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("keeps real English on an Arabic screen", async () => {
+      // Real English clip: English -0.22, Arabic pass -1.28 (debug_log).
+      answer(enOf("When does the opening keynote start?", -0.222), arOf("وين دز ذا أوبننغ كينوت ستارت", -1.278));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("writes Persian letter forms as Arabic (ک -> ك, ی -> ي)", async () => {
+      answer(enOf("Mata alkalimat.", -1.377), arOf("مطا الکلمات الختامیة", -0.555));
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ text: "مطا الكلمات الختامية", lang: "ar" });
+    });
+
     it("keeps English that Whisper called another language when English is far surer", async () => {
       answer(verbose("Where is the main stage?", "Welsh", { segments: [seg("Where is the main stage?", -0.15)] }), arOf("وير إز ذا مين ستيج", -1.2));
       expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });

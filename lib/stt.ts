@@ -1,7 +1,7 @@
 import "server-only";
 import Groq from "groq-sdk";
 import { z } from "zod";
-import { detectLang, stripArabicDiacritics, type Lang } from "@/lib/lang";
+import { detectLang, normalizeArabicLetters, stripArabicDiacritics, type Lang } from "@/lib/lang";
 import { isGroqConnectionError } from "@/lib/llm/groq";
 import { classifyHttpError, type LlmErrorKind } from "@/lib/llm/types";
 import { retryOnNetworkError } from "@/lib/net";
@@ -29,8 +29,17 @@ import { retryOnNetworkError } from "@/lib/net";
  * on English clips only (about 0.2 s); Arabic clips still cost one.
  */
 
-/** Added to the score of the screen's language when English and Arabic are compared (avg_logprob units). */
-export const HINT_BONUS = 0.1;
+/**
+ * Added to the score of the screen's language when English and Arabic are
+ * compared (avg_logprob units). Uneven on purpose: every visitor starts on
+ * English, so an English screen says little; switching to Arabic is a choice.
+ * Phone tests (debug_log, 18 Dec 2026): «أين جناح Lumen Displays؟» came back
+ * as English "I'm Jana Lumen displays." with the Arabic pass 0.57 behind (the
+ * English brand name drags Arabic down); real English was at least 1.06 ahead
+ * of its Arabic pass. 0.8 on an Arabic screen turns the first into Arabic and
+ * keeps the second English.
+ */
+export const HINT_BONUS: Record<Lang, number> = { en: 0.1, ar: 0.8 };
 
 /**
  * Added to Arabic when Whisper named neither English nor Arabic. English
@@ -159,13 +168,13 @@ function toSttError(err: unknown): SttError {
 
 /** Joins the segments Whisper thinks hold speech. With no segments, the plain text. */
 function spokenText(parsed: Verbose): string {
-  if (!parsed.segments || parsed.segments.length === 0) return stripArabicDiacritics(parsed.text).trim();
+  if (!parsed.segments || parsed.segments.length === 0) return normalizeArabicLetters(stripArabicDiacritics(parsed.text)).trim();
   const text = parsed.segments
     .filter((s) => (s.no_speech_prob ?? 0) < NO_SPEECH_PROB)
     .map((s) => s.text.trim())
     .filter((s) => s !== "")
     .join(" ");
-  return stripArabicDiacritics(text).trim();
+  return normalizeArabicLetters(stripArabicDiacritics(text)).trim();
 }
 
 /** True if the text has an Arabic letter: a forced-Arabic pass that wrote none heard no Arabic. */
@@ -227,7 +236,7 @@ export async function transcribe(
   // A guess of any other language on an English/Arabic kiosk is nearly always misheard Arabic.
   const misheard = !namedEnOrAr(first.language);
   const score = (lang: Lang, parsed: Verbose) =>
-    confidence(parsed) + (options.hint === lang ? HINT_BONUS : 0) + (lang === "ar" && misheard ? MISHEARD_AR_BONUS : 0);
+    confidence(parsed) + (options.hint === lang ? HINT_BONUS[lang] : 0) + (lang === "ar" && misheard ? MISHEARD_AR_BONUS : 0);
 
   if (needsRecheck(first.language, firstText)) {
     const tries = await Promise.allSettled((["ar", "en"] as const).map(async (lang) => ({ lang, parsed: await call(lang) })));

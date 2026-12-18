@@ -51,6 +51,18 @@ export function stripArabicDiacritics(text: string): string {
   return text.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
 }
 
+/**
+ * Persian and Urdu letter forms that Whisper sometimes writes in Arabic
+ * ("الکلمات" with keheh ک, farsi yeh ی), mapped to the Arabic letters the
+ * event data uses, so search and the model see ordinary Arabic.
+ */
+export function normalizeArabicLetters(text: string): string {
+  return text
+    .replace(/[\u06A9\u06AA]/g, "\u0643") // ک ڪ -> ك
+    .replace(/[\u06CC\u06D0]/g, "\u064A") // ی ې -> ي
+    .replace(/\u06C1/g, "\u0647"); // ہ -> ه
+}
+
 /** The `dir` attribute for a whole screen in this language. */
 export function dirFor(lang: Lang): "rtl" | "ltr" {
   return lang === "ar" ? "rtl" : "ltr";

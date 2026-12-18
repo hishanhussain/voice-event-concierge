@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLang, dirFor, hasArabicScript, stripArabicDiacritics } from "@/lib/lang";
+import { detectLang, dirFor, hasArabicScript, normalizeArabicLetters, stripArabicDiacritics } from "@/lib/lang";
 
 describe("detectLang", () => {
   it.each([
@@ -57,6 +57,14 @@ describe("dirFor", () => {
   it("is rtl for Arabic and ltr for English", () => {
     expect(dirFor("ar")).toBe("rtl");
     expect(dirFor("en")).toBe("ltr");
+  });
+});
+
+describe("normalizeArabicLetters", () => {
+  it("maps Persian and Urdu letter forms to Arabic and leaves the rest alone", () => {
+    expect(normalizeArabicLetters("مطا الکلمات الختامیة")).toBe("مطا الكلمات الختامية");
+    expect(normalizeArabicLetters("ہال B")).toBe("هال B");
+    expect(normalizeArabicLetters("أين جناح Lumen Displays؟")).toBe("أين جناح Lumen Displays؟");
   });
 });
 
