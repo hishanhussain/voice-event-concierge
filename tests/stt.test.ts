@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   groqOptions: [] as unknown[],
   rpc: vi.fn(),
   env: vi.fn(),
+  insert: vi.fn(),
 }));
 
 vi.mock("groq-sdk", () => {
@@ -27,7 +28,9 @@ vi.mock("groq-sdk", () => {
   },
   };
 });
-vi.mock("@/lib/supabase", () => ({ getSupabase: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/supabase", () => ({
+  getSupabase: () => ({ rpc: mocks.rpc, from: () => ({ insert: mocks.insert }) }),
+}));
 vi.mock("@/lib/env", () => ({ getEnv: mocks.env }));
 
 const { POST } = await import("@/app/api/stt/route");
@@ -271,6 +274,36 @@ describe("POST /api/stt", () => {
       expect(printed).toContain("-> ar");
       expect(printed).not.toContain("prayer");
       expect(printed).not.toContain("الصلاة");
+    });
+  });
+
+  describe("debug_log (test deployments only)", () => {
+    it("writes nothing when DEBUG_LOG is off", async () => {
+      await post();
+      expect(mocks.insert).not.toHaveBeenCalled();
+    });
+
+    it("keeps what was heard, the language guess, the hint and the scores when DEBUG_LOG=1", async () => {
+      mocks.env.mockReturnValue({ ...ENV, DEBUG_LOG: true });
+      mocks.insert.mockResolvedValue({ error: null });
+      vi.spyOn(console, "info").mockImplementation(() => {});
+      const seg = (text: string, avg_logprob: number) => ({ text, no_speech_prob: 0.02, avg_logprob });
+      mocks.create.mockImplementation(async (params: { language?: string }) =>
+        params.language === "ar"
+          ? verbose("وين الغداء؟", "Arabic", { segments: [seg("وين الغداء؟", -0.2)] })
+          : verbose("Where is lunch?", "English", { segments: [seg("Where is lunch?", -0.6)] }),
+      );
+      await post({ audio: clip(), lang: "en" });
+      expect(mocks.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "stt",
+          lang: "ar",
+          heard: "وين الغداء؟",
+          detected: "English",
+          hint: "en",
+          scores: { en: expect.closeTo(-0.5, 5), ar: expect.closeTo(-0.2, 5) },
+        }),
+      );
     });
   });
 

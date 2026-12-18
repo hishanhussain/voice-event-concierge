@@ -58,6 +58,8 @@ export type SttResult = {
   detected: string | null;
   /** Set when the clip was transcribed again with a forced language and the two were compared. */
   rechecked: boolean;
+  /** The compared scores (mean avg_logprob, hint bonus included), for debug_log. Null when not compared. */
+  scores: Record<string, number> | null;
   durationS: number | null;
   ms: number;
 };
@@ -204,6 +206,7 @@ export async function transcribe(
     lang: toLang(first.language, firstText),
   };
   let rechecked = false;
+  let scores: Record<string, number> | null = null;
 
   if (needsRecheck(first.language, firstText)) {
     const tries = await Promise.allSettled((["ar", "en"] as const).map(async (lang) => ({ lang, parsed: await call(lang) })));
@@ -213,6 +216,7 @@ export async function transcribe(
       chosen = { parsed: best.parsed, text: spokenText(best.parsed), lang: best.lang };
       rechecked = true;
     }
+    scores = Object.fromEntries(ok.map((x) => [x.lang, confidence(x.parsed)]));
     // Language names and scores only: never the visitor's words (CLAUDE.md).
     console.info(
       `/api/stt: Whisper guessed ${first.language ?? "?"}; rechecked`,
@@ -234,6 +238,7 @@ export async function transcribe(
       const enScore = confidence(chosen.parsed) + bonus("en");
       const arScore = ARABIC_LETTER.test(arText) ? confidence(ar) + bonus("ar") : Number.NEGATIVE_INFINITY;
       rechecked = true;
+      scores = { en: enScore, ar: arScore };
       if (arScore > enScore) chosen = { parsed: ar, text: arText, lang: "ar" };
       // Language names and scores only: never the visitor's words (CLAUDE.md).
       console.info(
@@ -248,6 +253,7 @@ export async function transcribe(
     lang: chosen.lang,
     detected: first.language ?? null,
     rechecked,
+    scores,
     durationS: chosen.parsed.duration ?? null,
     ms: Math.round(performance.now() - started),
   };

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getEnv, type Env } from "@/lib/env";
 import { checkRateLimit } from "@/lib/ratelimit";
+import { writeDebugLog } from "@/lib/debugLog";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, SttError, transcribe } from "@/lib/stt";
 
 /**
@@ -105,6 +106,16 @@ export async function POST(request: Request): Promise<Response> {
       model: env.GROQ_STT_MODEL,
       signal: request.signal,
       hint: fields.data.lang,
+    });
+    // Test only (DEBUG_LOG=1, never production): what was heard and why.
+    await writeDebugLog({
+      kind: "stt",
+      lang: result.lang,
+      heard: result.text,
+      detected: result.detected,
+      hint: fields.data.lang ?? null,
+      scores: result.scores,
+      stt_ms: result.ms,
     });
     return Response.json({ text: result.text, lang: result.lang, ms: result.ms });
   } catch (err) {
