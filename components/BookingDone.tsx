@@ -40,8 +40,8 @@ export function BookingDone({ code, sessionId, room, lang }: Props) {
         <p role="status" className="text-2xl font-semibold text-teal-900">
           {t.bookedTitle}
         </p>
-        <p className="text-base font-semibold uppercase tracking-wide text-stone-500">{t.codeLabel}</p>
-        <p dir="ltr" className="self-start font-mono text-6xl font-bold tracking-[0.2em] text-stone-900 tabular-nums">
+        <p className="text-base font-semibold uppercase tracking-wide text-stone-600">{t.codeLabel}</p>
+        <p dir="ltr" className="self-start font-mono text-5xl font-bold sm:text-6xl tracking-[0.2em] text-stone-900 tabular-nums">
           <span aria-hidden="true">{code}</span>
           {/* Letter by letter for screen readers, so "K7M3PX" is not read as a word. */}
           <span className="sr-only">{code.split("").join(" ")}</span>

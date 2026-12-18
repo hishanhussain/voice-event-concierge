@@ -20,6 +20,12 @@ import { ORPHEUS_MAX_CHARS } from "@/lib/voice/sentences";
  * voice. When Orpheus answers with a limit or billing error, it is left alone
  * for ORPHEUS_COOLDOWN_MS and the browser speaks instead; with no browser
  * voice either, that sentence is not spoken (the text is still on screen).
+ *
+ * iPhone and iPad (Safari, and every browser there) stay silent until the
+ * page has made a sound inside a tap. Answers are spoken later, when the
+ * stream arrives, so the kiosk calls unlock() on the first tap: a silent
+ * utterance for speechSynthesis and a silent clip on the one audio element
+ * that Orpheus pieces then play through.
  */
 
 export type TtsMode = "browser" | "orpheus";
@@ -68,11 +74,17 @@ export function pickVoice<V extends VoiceLike>(voices: readonly V[], lang: Lang)
 }
 
 export type SpeakOptions = {
-  /** Called when this text starts to sound (for first_audio_ms). */
-  onStart?: () => void;
+  /**
+   * Called when this text starts to sound (for first_audio_ms and the
+   * on-screen caption), with the text now being spoken: this sentence, or the
+   * whole Orpheus piece it was packed into.
+   */
+  onStart?: (spokenText: string) => void;
 };
 
 export type Speaker = {
+  /** Call inside a tap or click: lets iOS play the voice later. Does nothing after the first time. */
+  unlock(): void;
   /** Queues one sentence. Cleaned text only: no [n] markers (lib/voice/sentences.ts). */
   enqueue(text: string, lang: Lang, options?: SpeakOptions): void;
   /** Stops at once and drops everything queued. */
@@ -82,7 +94,7 @@ export type Speaker = {
   dispose(): void;
 };
 
-type Item = { text: string; lang: Lang; onStart?: () => void };
+type Item = { text: string; lang: Lang; onStart?: (spokenText: string) => void };
 type Batch = { items: Item[]; text: string; lang: Lang };
 type Prefetch = { batch: Batch; audio: Promise<Blob | null>; controller: AbortController };
 
@@ -95,6 +107,32 @@ export type SpeakerOptions = {
   fetchImpl?: typeof fetch;
   now?: () => number;
 };
+
+/** A tenth of a second of silence as a WAV data: URL (8 kHz, 8-bit mono), for unlocking audio on iOS. */
+export function silentWavDataUrl(samples = 800): string {
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const ascii = (at: number, text: string) => {
+    for (let i = 0; i < text.length; i++) bytes[at + i] = text.charCodeAt(i);
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  ascii(8, "WAVE");
+  ascii(12, "fmt ");
+  view.setUint32(16, 16, true); // fmt chunk size
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, 8000, true); // sample rate
+  view.setUint32(28, 8000, true); // byte rate
+  view.setUint16(32, 1, true); // block align
+  view.setUint16(34, 8, true); // bits per sample
+  ascii(36, "data");
+  view.setUint32(40, samples, true);
+  bytes.fill(128, 44); // 8-bit silence is the midpoint
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return `data:audio/wav;base64,${btoa(binary)}`;
+}
 
 /** Packs the queued sentences at the front that share a language into one ≤200-char request. */
 function takeBatch(queue: Item[]): Batch | null {
@@ -124,7 +162,11 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
   let orpheusUntil = 0;
   let voices: SpeechSynthesisVoice[] = synth?.getVoices() ?? [];
   let utterance: SpeechSynthesisUtterance | null = null; // kept so Chrome does not drop its events
+  /** The piece playing now, on sharedAudio. */
   let audio: HTMLAudioElement | null = null;
+  /** One element for every Orpheus piece: iOS unlocks audio per element. */
+  let sharedAudio: HTMLAudioElement | null = null;
+  let unlocked = false;
   let audioUrl: string | null = null;
   let prefetch: Prefetch | null = null;
   /** The /api/tts request for the piece about to play. */
@@ -156,9 +198,9 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     return options.mode === "orpheus" || (synth !== null && voiceFor(lang) === null);
   }
 
-  function startAll(items: Item[]) {
+  function startAll(items: Item[], text: string) {
     setSpeaking(true);
-    for (const item of items) item.onStart?.();
+    for (const item of items) item.onStart?.(text);
   }
 
   function finished(myGen: number) {
@@ -175,6 +217,7 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
       audio.onended = null;
       audio.onerror = null;
       audio.pause();
+      audio.removeAttribute("src");
       audio = null;
     }
     if (audioUrl) {
@@ -197,7 +240,7 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     u.lang = voice.lang || SPEECH_LOCALES[lang];
     u.voice = voice;
     u.onstart = () => {
-      if (myGen === gen) startAll(items);
+      if (myGen === gen) startAll(items, text);
     };
     u.onend = () => finished(myGen);
     u.onerror = () => finished(myGen);
@@ -243,12 +286,14 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
       return;
     }
     const url = URL.createObjectURL(blob);
-    const el = new Audio(url);
+    sharedAudio ??= new Audio();
+    const el = sharedAudio;
+    el.src = url;
     audio = el;
     audioUrl = url;
     el.onplaying = () => {
       if (myGen !== gen) return;
-      startAll(batch.items);
+      startAll(batch.items, batch.text);
       startPrefetch(); // fetch the next piece while this one plays
     };
     el.onended = () => finished(myGen);
@@ -304,7 +349,24 @@ export function createSpeaker(options: SpeakerOptions): Speaker {
     setSpeaking(false);
   }
 
+  function unlock() {
+    // While something is playing, the page can already make sound; try again on a later tap.
+    if (unlocked || speaking || busy) return;
+    unlocked = true;
+    if (synth && typeof SpeechSynthesisUtterance !== "undefined") {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      synth.speak(u);
+    }
+    if (typeof Audio !== "undefined") {
+      sharedAudio ??= new Audio();
+      sharedAudio.src = silentWavDataUrl();
+      sharedAudio.play().catch(() => {});
+    }
+  }
+
   return {
+    unlock,
     enqueue(text, lang, opts) {
       const clean = text.trim();
       if (clean === "") return;

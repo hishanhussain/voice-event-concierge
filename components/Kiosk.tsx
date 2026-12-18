@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnswerView, type Turn } from "@/components/AnswerView";
+import { AttractScreen } from "@/components/AttractScreen";
 import { BookingCard } from "@/components/BookingCard";
+import { enterFullscreen, FullscreenButton } from "@/components/FullscreenButton";
+import { HandoffQR } from "@/components/HandoffQR";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { MicButton, type VoiceTranscript } from "@/components/MicButton";
 import { SourceCard } from "@/components/SourceCard";
@@ -15,11 +18,13 @@ import {
   type BookingCardState,
   type ConfirmErrorCode,
 } from "@/lib/booking";
+import { HANDOFF_LANG_PARAM, HANDOFF_QUESTION_PARAM, type Handoff } from "@/lib/handoff";
+import { createIdleTimer, watchActivity, type IdleTimer } from "@/lib/idle";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
 import { matchConfirmIntent } from "@/lib/voice/confirmIntent";
-import { createSentenceSplitter } from "@/lib/voice/sentences";
+import { createSentenceSplitter, splitSentences } from "@/lib/voice/sentences";
 import { createSpeaker, type Speaker, type TtsMode } from "@/lib/voice/speak";
 
 /** Same caps as /api/chat (CLAUDE.md). */
@@ -105,6 +110,19 @@ function buildHistory(turns: Turn[]): HistoryMessage[] {
     ]);
 }
 
+type KioskProps = {
+  ttsMode?: TtsMode;
+  /** ?kiosk=1: full screen on the first tap, no browser-like bits, no full-screen button. */
+  kiosk?: boolean;
+  /** Opened from the hand-off QR on a phone: the question is asked again on open, and there is no attract screen or idle reset. */
+  handoff?: Handoff | null;
+};
+
+/** The newest turn with an answer on screen: its question goes in the hand-off QR. */
+function lastAnswered(turns: Turn[]): Turn | undefined {
+  return turns.findLast((turn) => turn.status === "done" && turn.answer !== "");
+}
+
 /**
  * The kiosk screen: header with language toggle, the conversation, suggested
  * questions and a text box. Portrait screens (1080x1920) stack the
@@ -115,14 +133,23 @@ function buildHistory(turns: Turn[]): HistoryMessage[] {
  * finished sentence is spoken (lib/voice/speak.ts). Any tap on the screen, or
  * a press on the mic, stops the voice at once. While a booking card waits, a
  * spoken reply is matched as yes or no (lib/voice/confirmIntent.ts) instead of
- * being asked as a question; anything unclear asks again.
+ * being asked as a question; anything unclear asks again. While the kiosk
+ * speaks, the sentence being spoken is shown as a caption above the input.
+ *
+ * Kiosk mode (M11): with nobody there it shows the attract screen. After
+ * IDLE_TIMEOUT_MS with no touch, key or speech (lib/idle.ts) it clears the
+ * chat, booking cards and speech queue and goes back to it. A phone opened
+ * from the hand-off QR skips both.
  */
-export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
-  const [uiLang, setUiLang] = useState<Lang>("en");
+export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: KioskProps) {
+  const [screen, setScreen] = useState<"attract" | "chat">(handoff ? "chat" : "attract");
+  const [uiLang, setUiLang] = useState<Lang>(handoff?.lang ?? "en");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [openSource, setOpenSource] = useState<{ turnId: number; n: number } | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  /** What the kiosk is saying right now, shown as a caption. */
+  const [caption, setCaption] = useState<{ text: string; lang: Lang } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
@@ -134,6 +161,8 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
   /** The turn whose answer may still be spoken; a tap sets it to null, so later sentences stay quiet. */
   const speechTurn = useRef<number | null>(null);
   const turnsRef = useRef<Turn[]>(turns);
+  const micActive = useRef(false);
+  const idle = useRef<IdleTimer | null>(null);
 
   const t = UI_TEXT[uiLang];
   const tooLong = draft.trim().length > MAX_QUESTION_CHARS;
@@ -167,9 +196,22 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
   );
 
   useEffect(() => {
-    const s = createSpeaker({ mode: ttsOverride() ?? ttsMode });
+    const s = createSpeaker({
+      mode: ttsOverride() ?? ttsMode,
+      onSpeakingChange: (speaking) => {
+        if (speaking) return;
+        setCaption(null);
+        idle.current?.poke(); // the 60 seconds count from the end of the answer
+      },
+    });
     speaker.current = s;
+    // iOS plays nothing until the page makes a sound inside a tap: unlock on the first one.
+    const unlock = () => s.unlock();
+    document.addEventListener("click", unlock, true);
+    document.addEventListener("touchend", unlock, true);
     return () => {
+      document.removeEventListener("click", unlock, true);
+      document.removeEventListener("touchend", unlock, true);
       s.dispose();
       if (speaker.current === s) speaker.current = null;
     };
@@ -179,6 +221,22 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
   useEffect(() => {
     turnsRef.current = turns;
   }, [turns]);
+
+  // ?kiosk=1: no browser-like bits (app/globals.css), no long-press menu, and
+  // full screen again on any tap (the Fullscreen API needs a tap to enter).
+  useEffect(() => {
+    if (!kiosk) return;
+    const root = document.documentElement;
+    root.classList.add("kiosk");
+    const noMenu = (e: Event) => e.preventDefault();
+    document.addEventListener("contextmenu", noMenu);
+    document.addEventListener("click", enterFullscreen, true);
+    return () => {
+      root.classList.remove("kiosk");
+      document.removeEventListener("contextmenu", noMenu);
+      document.removeEventListener("click", enterFullscreen, true);
+    };
+  }, [kiosk]);
 
   /** Stops the voice now; the answer still streaming onto the screen stays silent. */
   function stopSpeech() {
@@ -190,15 +248,28 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
   function say(text: string, lang: Lang) {
     speechTurn.current = null;
     speaker.current?.cancel();
-    speaker.current?.enqueue(text, lang);
+    speaker.current?.enqueue(text, lang, { onStart: (spoken) => setCaption({ text: spoken, lang }) });
+  }
+
+  /** Reads a finished answer aloud again (the Listen button). A tap, so it works on iOS too. */
+  function listen(turn: Turn) {
+    speechTurn.current = null;
+    speaker.current?.cancel();
+    speaker.current?.unlock();
+    for (const sentence of splitSentences(turn.answer)) {
+      speaker.current?.enqueue(sentence, turn.lang, { onStart: (spoken) => setCaption({ text: spoken, lang: turn.lang }) });
+    }
   }
 
   function update(id: number, change: (turn: Turn) => Turn) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? change(turn) : turn)));
   }
 
-  /** `voice` is set for a spoken question: its STT time is logged, and Whisper's language breaks ties. */
-  async function ask(raw: string, voice?: { sttMs: number | null; lang: Lang | null }) {
+  /**
+   * `voice` is set for a spoken question: its STT time is logged, and Whisper's language breaks ties.
+   * `silent` shows the answer without speaking it (the hand-off question on a phone).
+   */
+  async function ask(raw: string, voice?: { sttMs: number | null; lang: Lang | null }, { silent = false } = {}) {
     clearTimeout(sendTimer.current);
     const question = raw.trim();
     if (question === "" || question.length > MAX_QUESTION_CHARS) return;
@@ -209,8 +280,9 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
     abortRef.current = controller;
 
     const id = nextId.current++;
+    setScreen("chat");
     stopSpeech();
-    speechTurn.current = id;
+    speechTurn.current = silent ? null : id;
     const hintLang = voice?.lang ?? uiLang;
     const lang = detectLang(question, hintLang);
     const text = UI_TEXT[lang];
@@ -234,7 +306,12 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
     const speak = (sentences: string[]) => {
       for (const sentence of sentences) {
         if (speechTurn.current !== id) return;
-        speaker.current?.enqueue(sentence, lang, { onStart: timer.audioStarted });
+        speaker.current?.enqueue(sentence, lang, {
+          onStart: (spoken) => {
+            timer.audioStarted();
+            setCaption({ text: spoken, lang });
+          },
+        });
       }
     };
 
@@ -404,8 +481,88 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
     setOpenSource(null);
   }
 
+  /** The next visitor starts from nothing: no chat, no booking cards, no voice, English. */
+  const resetForNextVisitor = useEffectEvent(() => {
+    startOver();
+    setVoiceStatus(null);
+    setCaption(null);
+    setUiLang("en");
+    setScreen("attract");
+  });
+
+  // Idle reset, only while the chat is on screen and not on a hand-off phone.
+  useEffect(() => {
+    if (handoff || screen !== "chat") return;
+    const timer = createIdleTimer({
+      onIdle: () => resetForNextVisitor(),
+      // Someone is still there while the kiosk talks, listens or streams an answer.
+      isBusy: () => micActive.current || abortRef.current !== null || (speaker.current?.isSpeaking() ?? false),
+    });
+    idle.current = timer;
+    timer.start();
+    const stopWatching = watchActivity(document, timer);
+    return () => {
+      stopWatching();
+      timer.stop();
+      if (idle.current === timer) idle.current = null;
+    };
+  }, [handoff, screen]);
+
+  // A phone opened from the hand-off QR asks the kiosk's question again, so
+  // the visitor sees it answered with its sources. Shown, not spoken: a phone
+  // should not start talking by itself. Then q and lang leave the address bar,
+  // so a refresh does not ask (and spend the free quota) again.
+  const askFromKiosk = useEffectEvent((h: Handoff) => {
+    void ask(h.question, undefined, { silent: true });
+    const url = new URL(window.location.href);
+    url.searchParams.delete(HANDOFF_QUESTION_PARAM);
+    url.searchParams.delete(HANDOFF_LANG_PARAM);
+    window.history.replaceState(null, "", url);
+  });
+  const autoAsked = useRef(false);
+  useEffect(() => {
+    if (!handoff || autoAsked.current) return;
+    autoAsked.current = true; // once, even when React runs effects twice in dev
+    askFromKiosk(handoff);
+  }, [handoff]);
+
   const openTurn = openSource ? turns.find((x) => x.id === openSource.turnId) : undefined;
   const openPassage = openTurn?.sources.find((p) => p.n === openSource?.n);
+  const handoffTurn = handoff ? undefined : lastAnswered(turns);
+
+  const micProps = {
+    lang: uiLang,
+    onTranscript,
+    onInterim: setDraft,
+    onStart: () => {
+      stopSpeech();
+      clearTimeout(sendTimer.current);
+      setDraft("");
+    },
+    onStatus: setVoiceStatus,
+    onActiveChange: (active: boolean) => {
+      micActive.current = active;
+      if (!active) idle.current?.poke();
+    },
+  };
+
+  if (screen === "attract") {
+    return (
+      <AttractScreen
+        mic={<MicButton {...micProps} size="lg" />}
+        heard={draft}
+        status={voiceStatus}
+        onStart={(lang) => {
+          setUiLang(lang);
+          setScreen("chat");
+        }}
+        onAsk={(question, lang) => {
+          setUiLang(lang);
+          void ask(question);
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -415,40 +572,41 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
       onPointerDownCapture={stopSpeech}
       className="flex h-dvh w-full flex-col overflow-hidden bg-[#f7f3ec] text-stone-900"
     >
-      <header className="flex items-center justify-between gap-4 border-b border-stone-200 bg-white/70 px-6 py-3">
+      <header className="flex items-center justify-between gap-3 border-b border-stone-200 bg-white/70 px-4 py-2 sm:gap-4 sm:px-6 sm:py-3">
         <div className="flex min-w-0 flex-col">
-          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800">{t.concierge}</p>
-          <h1 className="text-2xl font-semibold leading-tight">{t.eventName}</h1>
-          <p className="text-base text-stone-600">{t.eventDates}</p>
+          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800 max-sm:hidden">{t.concierge}</p>
+          <h1 className="text-lg font-semibold leading-tight sm:text-2xl">{t.eventName}</h1>
+          <p className="text-base text-stone-600 max-sm:hidden">{t.eventDates}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           {turns.length > 0 && (
             <button
               type="button"
               onClick={startOver}
-              className="min-h-14 rounded-full px-5 text-lg font-semibold text-stone-700 transition-colors hover:bg-stone-200 active:bg-stone-300 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="min-h-12 rounded-full px-3 text-base font-semibold text-stone-700 transition-colors sm:min-h-14 sm:px-5 sm:text-lg hover:bg-stone-200 active:bg-stone-300 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               {t.startOver}
             </button>
           )}
           <LanguageToggle lang={uiLang} onChange={setUiLang} />
+          {!kiosk && !handoff && <FullscreenButton lang={uiLang} />}
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] landscape:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] landscape:grid-rows-1">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] landscape:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] landscape:grid-rows-1">
         <div
           ref={scrollRef}
           onScroll={(e) => {
             const el = e.currentTarget;
             stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
-          className="min-h-0 overflow-y-auto overscroll-contain px-6 py-6"
+          className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6"
         >
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 sm:gap-8">
             {turns.length === 0 ? (
-              <section className="flex flex-col gap-4 py-8 portrait:py-24">
-                <h2 className="text-4xl font-semibold leading-tight">{t.welcomeTitle}</h2>
-                <p className="max-w-2xl text-xl leading-relaxed text-stone-600">{t.welcomeBody}</p>
+              <section className="flex flex-col gap-3 py-2 sm:gap-4 sm:py-8 sm:portrait:py-24">
+                <h2 className="text-3xl font-semibold leading-tight sm:text-4xl">{t.welcomeTitle}</h2>
+                <p className="max-w-2xl text-lg leading-relaxed text-stone-600 sm:text-xl">{t.welcomeBody}</p>
               </section>
             ) : (
               turns.map((turn) => (
@@ -458,6 +616,7 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
                   uiLang={uiLang}
                   onOpenSource={(n) => setOpenSource({ turnId: turn.id, n })}
                   onRetry={() => retry(turn)}
+                  onListen={() => listen(turn)}
                 >
                   {turn.booking && (
                     <BookingCard
@@ -474,30 +633,42 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
           </div>
         </div>
 
-        <aside className="min-h-0 overflow-y-auto border-t border-stone-200 px-6 py-4 landscape:border-s landscape:border-t-0">
+        <aside
+          // On a phone, once there is a conversation, the chat gets the whole screen.
+          className={`flex min-h-0 flex-col gap-6 border-t border-stone-200 px-4 py-3 sm:overflow-y-auto sm:px-6 sm:py-4 landscape:border-s landscape:border-t-0 ${turns.length > 0 ? "max-sm:hidden" : ""}`}
+        >
+          {handoffTurn && (
+            // A phone has no one to hand off to.
+            <div className="max-sm:hidden">
+              <HandoffQR question={handoffTurn.question} lang={handoffTurn.lang} uiLang={uiLang} />
+            </div>
+          )}
           <SuggestedQuestions lang={uiLang} onAsk={(q) => void ask(q)} />
         </aside>
       </div>
+
+      {caption && (
+        // Captions for what the kiosk is saying. The same words are already in
+        // the answer above, so screen readers skip this copy.
+        <div aria-hidden="true" className="flex items-start gap-3 bg-stone-950 px-4 py-2 sm:gap-4 sm:px-6 sm:py-3">
+          <span className="mt-1 shrink-0 rounded-full border border-teal-100 px-3 py-0.5 text-sm font-semibold text-teal-100 sm:text-base">
+            {t.speaking}
+          </span>
+          <p lang={caption.lang} dir={dirFor(caption.lang)} className="line-clamp-3 min-w-0 flex-1 text-lg leading-snug text-white sm:text-2xl">
+            {caption.text}
+          </p>
+        </div>
+      )}
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void ask(draft);
         }}
-        className="flex flex-col gap-2 border-t border-stone-200 bg-white px-6 py-4"
+        className="flex flex-col gap-2 border-t border-stone-200 bg-white px-3 py-3 sm:px-6 sm:py-4"
       >
-        <div className="flex gap-3">
-          <MicButton
-            lang={uiLang}
-            onTranscript={onTranscript}
-            onInterim={setDraft}
-            onStart={() => {
-              stopSpeech();
-              clearTimeout(sendTimer.current);
-              setDraft("");
-            }}
-            onStatus={setVoiceStatus}
-          />
+        <div className="flex gap-2 sm:gap-3">
+          <MicButton {...micProps} />
           <label htmlFor="question" className="sr-only">
             {t.inputLabel}
           </label>
@@ -512,21 +683,21 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
             placeholder={t.inputPlaceholder}
             aria-invalid={tooLong}
             aria-describedby={tooLong ? "question-error" : undefined}
-            className="min-h-14 min-w-0 flex-1 rounded-full border-2 border-stone-300 bg-white px-6 text-xl placeholder:text-stone-400 focus:border-teal-700 focus:outline-none aria-invalid:border-amber-700"
+            className="min-h-14 min-w-0 flex-1 rounded-full border-2 border-stone-300 bg-white px-4 text-lg sm:px-6 sm:text-xl placeholder:text-stone-500 focus:border-teal-700 focus:outline-none aria-invalid:border-amber-700"
           />
           <button
             type="submit"
             disabled={draft.trim() === "" || tooLong}
-            className="min-h-14 shrink-0 rounded-full bg-teal-800 px-8 text-xl font-semibold text-white transition-colors hover:bg-teal-900 active:bg-teal-950 disabled:bg-stone-300 disabled:text-stone-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="min-h-14 shrink-0 rounded-full bg-teal-800 px-5 text-lg font-semibold text-white transition-colors hover:bg-teal-900 active:bg-teal-950 sm:px-8 sm:text-xl disabled:bg-stone-300 disabled:text-stone-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {t.send}
           </button>
         </div>
-        <p aria-live="polite" className="min-h-0 px-6 text-base text-stone-700 empty:hidden">
+        <p aria-live="polite" className="min-h-0 px-2 text-base text-stone-700 empty:hidden sm:px-6">
           {voiceStatus ?? ""}
         </p>
         {tooLong && (
-          <p id="question-error" className="px-6 text-base text-amber-800">
+          <p id="question-error" className="px-2 text-base text-amber-800 sm:px-6">
             {t.tooLong(MAX_QUESTION_CHARS)}
           </p>
         )}
@@ -543,7 +714,7 @@ export function Kiosk({ ttsMode = "browser" }: { ttsMode?: TtsMode }) {
         className="m-auto max-h-[85dvh] w-[min(46rem,calc(100vw-2rem))] rounded-3xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-stone-950/50"
       >
         {openPassage && (
-          <div className="flex flex-col gap-6 p-6">
+          <div className="flex flex-col gap-6 p-4 sm:p-6">
             <SourceCard passage={openPassage} lang={uiLang} />
             <button
               type="button"

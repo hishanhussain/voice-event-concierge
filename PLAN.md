@@ -23,7 +23,7 @@
 - [x] M8 Booking
 - [x] M9 Voice in
 - [x] M10 Voice out
-- [ ] M11 Kiosk mode
+- [x] M11 Kiosk mode
 - [ ] M12 Eval set
 - [ ] M13 Eval script
 - [ ] M14 Fix, compare and measure latency
@@ -340,7 +340,7 @@ Read CLAUDE.md and PLAN.md. We are on M10 Voice out. Build lib/voice/sentences.t
 - Full-screen toggle (Fullscreen API) and a `?kiosk=1` mode that hides the browser-like bits.
 - Idle reset after 60 seconds with no touch or speech: clears chat, booking cards and speech queue.
 - `components/LanguageToggle.tsx` (EN / عربي) that switches UI language and default speech language.
-- `components/HandoffQR.tsx`: QR code that opens the same chat on a phone (pass the last answer's question in the URL, nothing personal).
+- `components/HandoffQR.tsx`: QR code that opens the same chat on a phone (pass the last answer's question in the URL, nothing personal). The phone asks that question again on open, so it shows the question and its answer (decided 18 Dec 2026).
 - Captions always shown while speaking; large type; contrast at least WCAG AA.
 
 **Files:** `components/AttractScreen.tsx`, `components/LanguageToggle.tsx`, `components/HandoffQR.tsx`, `lib/idle.ts`, `app/page.tsx`, `tests/idle.test.ts`.
@@ -348,7 +348,7 @@ Read CLAUDE.md and PLAN.md. We are on M10 Voice out. Build lib/voice/sentences.t
 **Acceptance checks**
 - Leaving it alone for 60 seconds returns to the attract screen with nothing left from the last visitor.
 - The language toggle flips layout direction and suggested questions.
-- Scanning the QR code on a phone opens the chat with the question pre-filled.
+- Scanning the QR code on a phone opens the chat with the question asked and answered, and the layout fits the phone.
 
 **Prompt**
 ```

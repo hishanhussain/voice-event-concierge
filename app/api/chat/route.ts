@@ -12,6 +12,7 @@ import {
 } from "@/lib/llm/prompts";
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
+import { writeDebugLog } from "@/lib/debugLog";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
 import { isBelowGuard, searchPassages, searchQuery, topSimilarity, type Passage } from "@/lib/search";
 import { getSupabase } from "@/lib/supabase";
@@ -194,7 +195,18 @@ export async function POST(request: Request): Promise<Response> {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let open = true;
+      // For debug_log only (test deployments): the answer and sources as the kiosk received them.
+      let answerText = "";
+      let sentSources: { n: number; file: string; ref: string }[] = [];
       const send = (event: string, data: unknown) => {
+        if (event === "text") answerText += (data as { text: string }).text;
+        if (event === "sources") {
+          sentSources = (data as { passages: { n: number; file: string; ref: string }[] }).passages.map(({ n, file, ref }) => ({
+            n,
+            file,
+            ref,
+          }));
+        }
         if (!open) return;
         try {
           controller.enqueue(sse(event, data));
@@ -370,7 +382,20 @@ export async function POST(request: Request): Promise<Response> {
       } catch (err) {
         fail(errorCode(err, stage), err);
       } finally {
-        await writeRequestLog(log);
+        await Promise.all([
+          writeRequestLog(log),
+          writeDebugLog({
+            kind: "chat",
+            lang,
+            request_id: log.request_id,
+            question,
+            answer: answerText,
+            answer_kind: log.answer_kind ?? null,
+            top_similarity: log.top_similarity ?? null,
+            sources: sentSources,
+            error: log.error,
+          }),
+        ]);
         if (open) controller.close();
       }
     },

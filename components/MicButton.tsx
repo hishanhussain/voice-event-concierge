@@ -49,6 +49,10 @@ type Props = {
   onStart?: () => void;
   /** One line for the visitor about what the mic is doing; null when there is nothing to say. */
   onStatus?: (text: string | null) => void;
+  /** True from the press until the words are sent or it gives up (the idle reset waits meanwhile). */
+  onActiveChange?: (active: boolean) => void;
+  /** "lg" on the attract screen. */
+  size?: "md" | "lg";
 };
 
 /** `?stt=browser` in the URL skips Groq, to test the fallback without touching keys. */
@@ -66,7 +70,7 @@ function browserForced(): boolean {
  * button switches to the browser's own recognition for a while and asks the
  * visitor to say the question again.
  */
-export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: Props) {
+export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus, onActiveChange, size = "md" }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [mode, setMode] = useState<Mode>("hold");
 
@@ -92,6 +96,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
   }
 
   function go(p: Phase, options: { mode?: Mode; notice?: Notice | null } = {}) {
+    if ((p === "idle") !== (phaseRef.current === "idle")) onActiveChange?.(p !== "idle");
     phaseRef.current = p;
     setPhase(p);
     const m = options.mode ?? mode;
@@ -117,12 +122,18 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
     setLevel(0);
   }
 
+  // Unmounting mid-recording (the idle reset, the attract screen closing) cancels and reports idle.
+  const onActiveChangeRef = useRef(onActiveChange);
+  useEffect(() => {
+    onActiveChangeRef.current = onActiveChange;
+  }, [onActiveChange]);
   useEffect(
     () => () => {
       gen.current++;
       recording.current?.cancel();
       listening.current?.cancel();
       request.current?.abort();
+      if (phaseRef.current !== "idle") onActiveChangeRef.current?.(false);
     },
     [],
   );
@@ -204,7 +215,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
     request.current = controller;
     let res: TranscribeResult;
     try {
-      res = await postClip(clip, { signal: controller.signal });
+      res = await postClip(clip, { signal: controller.signal, lang });
     } catch {
       return; // aborted by a cancel
     }
@@ -258,6 +269,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
   }
 
   const active = phase !== "idle";
+  const icon = size === "lg" ? "size-14" : "size-7";
   const label = phase === "idle" || phase === "starting" ? text.start : `${text.cancel}: ${statusFor(phase, mode, null) ?? ""}`;
 
   return (
@@ -286,7 +298,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
         }
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative flex size-14 shrink-0 touch-none select-none items-center justify-center rounded-full text-white transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+      className={`relative flex ${size === "lg" ? "size-28 ring-4 ring-white portrait:size-36" : "size-14"} shrink-0 touch-none select-none items-center justify-center rounded-full text-white transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
         phase === "recording" || phase === "listening"
           ? "bg-rose-700"
           : phase === "transcribing"
@@ -305,16 +317,16 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus }: 
         <span aria-hidden className="pointer-events-none absolute inset-0 animate-ping rounded-full bg-rose-500 opacity-40" />
       )}
       {phase === "transcribing" ? (
-        <svg aria-hidden viewBox="0 0 24 24" className="relative size-7 animate-spin" fill="none">
+        <svg aria-hidden viewBox="0 0 24 24" className={`relative animate-spin ${icon}`} fill="none">
           <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.35" strokeWidth="3" />
           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
         </svg>
       ) : phase === "recording" || phase === "listening" ? (
-        <svg aria-hidden viewBox="0 0 24 24" className="relative size-6" fill="currentColor">
+        <svg aria-hidden viewBox="0 0 24 24" className={`relative ${size === "lg" ? "size-12" : "size-6"}`} fill="currentColor">
           <rect x="6" y="6" width="12" height="12" rx="2" />
         </svg>
       ) : (
-        <svg aria-hidden viewBox="0 0 24 24" className="relative size-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden viewBox="0 0 24 24" className={`relative ${icon}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="9" y="3" width="6" height="11" rx="3" />
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         </svg>

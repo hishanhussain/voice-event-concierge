@@ -59,6 +59,9 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().positive().default(10),
     ),
+    // Test only: 1 keeps what was said and the answer in debug_log (lib/debugLog.ts).
+    // Ignored on Vercel production. Set it on Preview only.
+    DEBUG_LOG: z.preprocess(emptyToUndefined, z.enum(["0", "1"]).default("0")).transform((v) => v === "1"),
     EVAL_SECRET: z.preprocess(
       emptyToUndefined,
       z.string().min(32, "must be at least 32 characters").optional(),

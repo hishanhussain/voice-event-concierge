@@ -97,6 +97,7 @@ The browser only records audio and speaks. `/api/stt` turns a clip into text. `/
 - `booking_proposals`: id (uuid), session_id, created_at, expires_at (2 minutes), status (`pending`, `confirmed`, `expired`).
 - `bookings`: id, session_id, booking_code (6 chars, unambiguous letters and digits), created_at.
 - `request_log`: id, created_at, lang, provider, model, input_tokens, output_tokens, stt_ms, embed_ms, search_ms, first_token_ms, total_ms, first_audio_ms, tool_calls, answer_kind (`llm`, `llm_fallback`, `help_desk`, `busy`), top_similarity, error. No audio, no transcript text, no IP.
+- `debug_log` (test only, migration 0006): what Whisper heard with its language scores, and each question with its full answer. Written only when `DEBUG_LOG=1` and never on Vercel production (`lib/debugLog.ts`); rows are deleted after 7 days. This is the one exception to "no transcript text", for checking voice tests word by word.
 - `rate_limits`: key, window_start, count.
 - SQL functions: `hybrid_search(query_embedding, query_text, match_count)` (returns the RRF `score` and the cosine `similarity` per passage), `confirm_booking(proposal_id)` (one transaction: checks proposal is pending and unexpired, checks seats left, inserts booking, marks proposal confirmed), `hit_rate_limit(key, window_seconds, max_hits)`.
 
@@ -150,6 +151,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 RATE_LIMIT_PER_MIN=10
 EVAL_SECRET=                           # long random string; lets eval/ pick vector or hybrid search
+DEBUG_LOG=                             # test only: 1 keeps transcripts and answers in debug_log; Vercel Preview only, ignored on production
 ```
 
 ## Commands

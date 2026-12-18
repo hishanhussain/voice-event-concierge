@@ -29,6 +29,8 @@ type Props = {
   uiLang: Lang;
   onOpenSource: (n: number) => void;
   onRetry: () => void;
+  /** Reads the finished answer aloud. */
+  onListen?: () => void;
   /** Shown under the answer text, e.g. the booking card. */
   children?: ReactNode;
 };
@@ -52,7 +54,7 @@ function Dots() {
  * chips that open source n. The chip's visible pill is small so the text
  * stays readable, but its touch area is a full 56px square.
  */
-export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Props) {
+export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, children }: Props) {
   const t = UI_TEXT[turn.lang];
   const streaming = turn.status === "answering";
   const byN = new Map(turn.sources.map((p) => [p.n, p]));
@@ -65,7 +67,7 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
       <p
         lang={questionLang}
         dir={dirFor(questionLang)}
-        className="max-w-[85%] self-end rounded-3xl rounded-ee-md bg-teal-800 px-6 py-4 text-xl leading-snug text-white [overflow-wrap:anywhere]"
+        className="max-w-[85%] self-end rounded-3xl rounded-ee-md bg-teal-800 px-4 py-3 text-lg leading-snug sm:px-6 sm:py-4 sm:text-xl text-white [overflow-wrap:anywhere]"
       >
         {turn.question}
       </p>
@@ -73,23 +75,23 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
       <div
         lang={turn.lang}
         dir={dirFor(turn.lang)}
-        className="flex flex-col gap-5 rounded-3xl rounded-ss-md border border-stone-200 bg-white px-6 py-5 shadow-sm"
+        className="flex flex-col gap-4 rounded-3xl rounded-ss-md border border-stone-200 bg-white px-4 py-4 shadow-sm sm:gap-5 sm:px-6 sm:py-5"
       >
         {turn.status === "searching" && (
-          <p role="status" className="flex items-center gap-4 text-xl text-stone-600">
+          <p role="status" className="flex items-center gap-4 text-lg text-stone-600 sm:text-xl">
             <Dots />
             {t.searching}
           </p>
         )}
         {streaming && turn.answer === "" && (
-          <p role="status" className="flex items-center gap-4 text-xl text-stone-600">
+          <p role="status" className="flex items-center gap-4 text-lg text-stone-600 sm:text-xl">
             <Dots />
             {t.writing}
           </p>
         )}
 
         {turn.answer !== "" && (
-          <p className="text-2xl leading-[1.75] [overflow-wrap:anywhere]">
+          <p className="text-xl leading-[1.7] [overflow-wrap:anywhere] sm:text-2xl sm:leading-[1.75]">
             <RichText
               text={turn.answer}
               streaming={streaming}
@@ -115,6 +117,20 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
           </p>
         )}
 
+        {onListen && turn.status === "done" && turn.answer !== "" && (
+          <button
+            type="button"
+            onClick={onListen}
+            className="flex min-h-12 items-center gap-2 self-start rounded-full border-2 border-teal-800 px-4 text-base font-semibold text-teal-900 transition-colors hover:bg-teal-50 active:bg-teal-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 5 6 9H3v6h3l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            {t.listen}
+          </button>
+        )}
+
         {turn.status === "error" && (
           <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-amber-50 p-4 text-xl text-amber-950">
             <p role="alert" className="min-w-0 flex-1">
@@ -134,7 +150,7 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, children }: Pr
 
         {cited.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-stone-200 pt-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{t.sources}</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-600">{t.sources}</h3>
             <ul className="flex flex-wrap gap-3">
               {cited.map((n) => {
                 const p = byN.get(n);

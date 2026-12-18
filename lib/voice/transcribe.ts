@@ -20,12 +20,14 @@ export type TranscribeResult =
 
 export async function postClip(
   clip: RecordedClip,
-  options: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+  options: { signal?: AbortSignal; fetchImpl?: typeof fetch; lang?: "en" | "ar" } = {},
 ): Promise<TranscribeResult> {
   const doFetch = options.fetchImpl ?? fetch;
   const form = new FormData();
   form.append("audio", clip.blob, "clip");
   form.append("duration_ms", String(clip.durationMs));
+  // The screen's language: only a tie-break, Whisper still detects the language.
+  if (options.lang) form.append("lang", options.lang);
 
   let res: Response;
   try {

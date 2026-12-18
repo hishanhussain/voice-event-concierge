@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   groqOptions: [] as unknown[],
   rpc: vi.fn(),
   env: vi.fn(),
+  insert: vi.fn(),
 }));
 
 vi.mock("groq-sdk", () => {
@@ -27,7 +28,9 @@ vi.mock("groq-sdk", () => {
   },
   };
 });
-vi.mock("@/lib/supabase", () => ({ getSupabase: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/supabase", () => ({
+  getSupabase: () => ({ rpc: mocks.rpc, from: () => ({ insert: mocks.insert }) }),
+}));
 vi.mock("@/lib/env", () => ({ getEnv: mocks.env }));
 
 const { POST } = await import("@/app/api/stt/route");
@@ -46,7 +49,7 @@ function clip(bytes = 4_000, type = "audio/webm;codecs=opus"): Blob {
 }
 
 function post(
-  fields: { audio?: Blob | string; duration_ms?: string } = { audio: clip(), duration_ms: "3200" },
+  fields: { audio?: Blob | string; duration_ms?: string; lang?: string } = { audio: clip(), duration_ms: "3200" },
   headers: Record<string, string> = {},
 ): Promise<Response> {
   const form = new FormData();
@@ -55,6 +58,7 @@ function post(
     else form.append("audio", fields.audio, "clip");
   }
   if (fields.duration_ms !== undefined) form.append("duration_ms", fields.duration_ms);
+  if (fields.lang !== undefined) form.append("lang", fields.lang);
   return POST(
     new Request("http://localhost/api/stt", {
       method: "POST",
@@ -88,10 +92,12 @@ describe("POST /api/stt", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({ text: "When are the closing remarks?", lang: "en", ms: expect.any(Number) });
 
-    expect(mocks.create).toHaveBeenCalledTimes(1);
+    // An English result is checked once more as Arabic (see "when Whisper says English" below).
+    expect(mocks.create).toHaveBeenCalledTimes(2);
     const [params, options] = mocks.create.mock.calls[0] as [Record<string, unknown>, Record<string, unknown>];
     expect(params).toMatchObject({ model: "whisper-large-v3-turbo", response_format: "verbose_json", temperature: 0 });
     expect(params).not.toHaveProperty("language"); // Whisper detects it
+    expect(mocks.create.mock.calls[1]?.[0]).toMatchObject({ language: "ar" });
     const file = params.file as File;
     expect(file).toBeInstanceOf(File);
     expect(file.name).toBe("clip.webm"); // Groq reads the format from the name
@@ -178,12 +184,15 @@ describe("POST /api/stt", () => {
       expect(await (await post()).json()).toMatchObject({ lang: "en" });
     });
 
-    it("does not recheck Latin or Arabic script, whatever language Whisper names", async () => {
-      byLanguage({ auto: verbose("Where is the main stage?", "Welsh") });
-      await post();
+    it("does not recheck Latin or Arabic script as both languages, whatever language Whisper names", async () => {
       byLanguage({ auto: verbose("وين المسرح الرئيسي؟", "Persian") });
       await post();
-      expect(mocks.create).toHaveBeenCalledTimes(2);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      // Latin script counts as English, which only gets the Arabic check.
+      mocks.create.mockClear();
+      byLanguage({ auto: verbose("Where is the main stage?", "Welsh"), ar: verbose("", "Arabic") });
+      await post();
+      expect(mocks.create.mock.calls.map((c) => (c[0] as { language?: string }).language)).toEqual([undefined, "ar"]);
     });
 
     it("never prints the words, only languages and scores", async () => {
@@ -198,6 +207,151 @@ describe("POST /api/stt", () => {
       expect(printed).toContain("Hindi");
       expect(printed).not.toContain("الختامية");
       expect(printed).not.toContain("मता");
+    });
+  });
+
+  describe("when Whisper says English (Gulf Arabic on a phone mic is often heard as English and translated)", () => {
+    const seg = (text: string, avg_logprob: number) => ({ text, no_speech_prob: 0.02, avg_logprob });
+    const answer = (auto: unknown, ar: unknown) =>
+      mocks.create.mockImplementation(async (params: { language?: string }) => {
+        const a = params.language === "ar" ? ar : auto;
+        if (a instanceof Error) throw a;
+        return a;
+      });
+    const enOf = (text: string, p: number) => verbose(text, "English", { segments: [seg(text, p)] });
+    const arOf = (text: string, p: number) => verbose(text, "Arabic", { segments: [seg(text, p)] });
+
+    beforeEach(() => {
+      vi.spyOn(console, "info").mockImplementation(() => {});
+    });
+
+    it("keeps the Arabic transcript when Whisper is surer of it than of the English", async () => {
+      answer(enOf("Where is the prayer room?", -0.62), arOf("وين غرفة الصلاة؟", -0.21));
+      expect(await (await post()).json()).toMatchObject({ text: "وين غرفة الصلاة؟", lang: "ar" });
+    });
+
+    it("keeps real English", async () => {
+      answer(enOf("Where is the prayer room?", -0.12), arOf("وير إز ذا بريير روم", -1.1));
+      expect(await (await post()).json()).toMatchObject({ text: "Where is the prayer room?", lang: "en" });
+    });
+
+    it("settles a close call with the screen's language", async () => {
+      answer(enOf("Where is lunch?", -0.3), arOf("وين الغداء؟", -0.36));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "ar" });
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+      expect(await (await post({ audio: clip() })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("ignores a forced-Arabic pass with no Arabic letters in it", async () => {
+      answer(enOf("Where is lunch?", -0.5), arOf("Where is lunch?", -0.1));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("keeps the English result when the Arabic check fails (e.g. a limit)", async () => {
+      answer(enOf("Where is lunch?", -0.5), groqError(429, "Rate limit reached"));
+      const res = await post();
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ text: "Where is lunch?", lang: "en" });
+    });
+
+    it("does not check again when Whisper already said Arabic", async () => {
+      answer(arOf("وين الغداء؟", -0.2), arOf("وين الغداء؟", -0.2));
+      await post({ audio: clip(), lang: "en" });
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+    });
+
+    // Real phone clips of «متى الكلمة الختامية» with the screen on EN (debug_log, 18 Dec 2026).
+    // Scores here are raw mean avg_logprob, before bonuses.
+    it.each([
+      ["Icelandic", "Mata alkalimat alketeimiat.", -0.567, -0.758],
+      ["Hindi", "Mata al-khalimat al-khitamiyat", -0.431, -0.406],
+    ])("turns Arabic that Whisper called %s (in Latin letters) into Arabic", async (detected, latin, enP, arP) => {
+      answer(
+        verbose(latin, detected, { segments: [seg(latin, enP)] }),
+        arOf("متى الكلمة الختامية؟", arP),
+      );
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({
+        text: "متى الكلمة الختامية؟",
+        lang: "ar",
+      });
+    });
+
+    // Real clip of «أين جناح Lumen Displays؟» on the Arabic screen (debug_log, 18 Dec 2026):
+    // Whisper said English, the Arabic pass was 0.15 behind (raw scores).
+    it("lets an Arabic screen decide a mixed Arabic + brand-name question", async () => {
+      answer(enOf("Ina Jana Lumen displays", -0.437), arOf("أين جناح لومن ديسبليس", -0.59));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "ar" });
+      // On the English screen (where everyone starts) it stays English: a known limit.
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    // Real clip: an English question on the Arabic screen that Whisper called Indonesian, its
+    // Arabic pass ("where is the house?") 0.72 behind. Both bonuses together made it Arabic.
+    it("keeps English on an Arabic screen even when Whisper names another language", async () => {
+      answer(verbose("Where is the hall?", "Indonesian", { segments: [seg("Where is the hall?", -0.441)] }), arOf("أين يوجد المنزل؟", -1.159));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("keeps real English on an Arabic screen", async () => {
+      // Real English clip: English -0.22, Arabic pass -1.28 (debug_log).
+      answer(enOf("When does the opening keynote start?", -0.222), arOf("وين دز ذا أوبننغ كينوت ستارت", -1.278));
+      expect(await (await post({ audio: clip(), lang: "ar" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("writes Persian letter forms as Arabic (ک -> ك, ی -> ي)", async () => {
+      answer(enOf("Mata alkalimat.", -1.377), arOf("مطا الکلمات الختامیة", -0.555));
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ text: "مطا الكلمات الختامية", lang: "ar" });
+    });
+
+    it("keeps English that Whisper called another language when English is far surer", async () => {
+      answer(verbose("Where is the main stage?", "Welsh", { segments: [seg("Where is the main stage?", -0.15)] }), arOf("وير إز ذا مين ستيج", -1.2));
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+    });
+
+    it("ignores an unknown lang field", async () => {
+      answer(enOf("Where is lunch?", -0.3), arOf("وين الغداء؟", -0.36));
+      const res = await post({ audio: clip(), lang: "fr" });
+      expect(res.status).toBe(200);
+    });
+
+    it("prints scores and languages only, never the words", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      answer(enOf("Where is the prayer room?", -0.62), arOf("وين غرفة الصلاة؟", -0.21));
+      await post({ audio: clip(), lang: "en" });
+      const printed = JSON.stringify(info.mock.calls);
+      expect(printed).toContain("-> ar");
+      expect(printed).not.toContain("prayer");
+      expect(printed).not.toContain("الصلاة");
+    });
+  });
+
+  describe("debug_log (test deployments only)", () => {
+    it("writes nothing when DEBUG_LOG is off", async () => {
+      await post();
+      expect(mocks.insert).not.toHaveBeenCalled();
+    });
+
+    it("keeps what was heard, the language guess, the hint and the scores when DEBUG_LOG=1", async () => {
+      mocks.env.mockReturnValue({ ...ENV, DEBUG_LOG: true });
+      mocks.insert.mockResolvedValue({ error: null });
+      vi.spyOn(console, "info").mockImplementation(() => {});
+      const seg = (text: string, avg_logprob: number) => ({ text, no_speech_prob: 0.02, avg_logprob });
+      mocks.create.mockImplementation(async (params: { language?: string }) =>
+        params.language === "ar"
+          ? verbose("وين الغداء؟", "Arabic", { segments: [seg("وين الغداء؟", -0.2)] })
+          : verbose("Where is lunch?", "English", { segments: [seg("Where is lunch?", -0.6)] }),
+      );
+      await post({ audio: clip(), lang: "en" });
+      expect(mocks.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "stt",
+          lang: "ar",
+          heard: "وين الغداء؟",
+          detected: "English",
+          hint: "en",
+          scores: { en: expect.closeTo(-0.5, 5), ar: expect.closeTo(-0.2, 5) },
+        }),
+      );
     });
   });
 
