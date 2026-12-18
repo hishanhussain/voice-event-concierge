@@ -20,16 +20,33 @@ import { retryOnNetworkError } from "@/lib/net";
  * Arabic and to English, and the one Whisper is surer of wins (mean segment
  * avg_logprob). That costs two extra requests, only on those clips.
  *
- * Whisper also hears short Gulf Arabic phone clips as English, and then
- * writes an English translation of what was said. So every clip that comes
+ * Whisper also hears short Gulf Arabic phone clips as English (and writes a
+ * translation) or as another language written in Latin letters (Icelandic,
+ * Hindi: "Mata alkalimat..."). So every clip that comes
  * back English is transcribed once more, forced to Arabic, and the surer of
  * the two wins. The screen's language (`hint`) gets HINT_BONUS on its side,
- * which settles close calls the way the visitor expects. One extra request
+ * and Arabic gets MISHEARD_AR_BONUS when Whisper named neither language. One extra request
  * on English clips only (about 0.2 s); Arabic clips still cost one.
  */
 
 /** Added to the score of the screen's language when English and Arabic are compared (avg_logprob units). */
 export const HINT_BONUS = 0.1;
+
+/**
+ * Added to Arabic when Whisper named neither English nor Arabic. English
+ * speech comes back as "English" (phone tests, 18 Dec 2026: scores -0.11 to
+ * -0.24, Arabic at least 1.0 behind). Gulf Arabic came back as Icelandic and
+ * Hindi written in Latin letters ("Mata alkalimat..."), with the forced-Arabic
+ * pass 0.07 to 0.19 behind; 0.3 turns those into Arabic and leaves real English
+ * far ahead. See debug_log to retune.
+ */
+export const MISHEARD_AR_BONUS = 0.3;
+
+/** True when Whisper named English or Arabic itself. */
+function namedEnOrAr(detected: string | undefined): boolean {
+  const name = detected?.trim().toLowerCase();
+  return name === "english" || name === "en" || name === "arabic" || name === "ar";
+}
 
 /** Caps from CLAUDE.md. */
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
@@ -207,24 +224,29 @@ export async function transcribe(
   };
   let rechecked = false;
   let scores: Record<string, number> | null = null;
+  // A guess of any other language on an English/Arabic kiosk is nearly always misheard Arabic.
+  const misheard = !namedEnOrAr(first.language);
+  const score = (lang: Lang, parsed: Verbose) =>
+    confidence(parsed) + (options.hint === lang ? HINT_BONUS : 0) + (lang === "ar" && misheard ? MISHEARD_AR_BONUS : 0);
 
   if (needsRecheck(first.language, firstText)) {
     const tries = await Promise.allSettled((["ar", "en"] as const).map(async (lang) => ({ lang, parsed: await call(lang) })));
     const ok = tries.flatMap((t) => (t.status === "fulfilled" ? [t.value] : []));
-    const best = ok.sort((a, b) => confidence(b.parsed) - confidence(a.parsed))[0];
+    const best = ok.sort((a, b) => score(b.lang, b.parsed) - score(a.lang, a.parsed))[0];
     if (best) {
       chosen = { parsed: best.parsed, text: spokenText(best.parsed), lang: best.lang };
       rechecked = true;
     }
-    scores = Object.fromEntries(ok.map((x) => [x.lang, confidence(x.parsed)]));
+    scores = Object.fromEntries(ok.map((x) => [x.lang, score(x.lang, x.parsed)]));
     // Language names and scores only: never the visitor's words (CLAUDE.md).
     console.info(
       `/api/stt: Whisper guessed ${first.language ?? "?"}; rechecked`,
-      ok.map((x) => `${x.lang}=${confidence(x.parsed).toFixed(3)}`).join(" "),
+      ok.map((x) => `${x.lang}=${score(x.lang, x.parsed).toFixed(3)}`).join(" "),
       best ? `-> ${best.lang}` : "-> both failed, kept the first guess",
     );
   } else if (chosen.lang === "en") {
-    // Possibly Arabic heard as English and translated: try it as Arabic and keep the surer one.
+    // Possibly Arabic heard as English (and translated) or as another language
+    // written in Latin letters: try it as Arabic and keep the surer one.
     let ar: Verbose | null = null;
     try {
       ar = await call("ar");
@@ -234,9 +256,8 @@ export async function transcribe(
     }
     if (ar) {
       const arText = spokenText(ar);
-      const bonus = (lang: Lang) => (options.hint === lang ? HINT_BONUS : 0);
-      const enScore = confidence(chosen.parsed) + bonus("en");
-      const arScore = ARABIC_LETTER.test(arText) ? confidence(ar) + bonus("ar") : Number.NEGATIVE_INFINITY;
+      const enScore = score("en", chosen.parsed);
+      const arScore = ARABIC_LETTER.test(arText) ? score("ar", ar) : Number.NEGATIVE_INFINITY;
       rechecked = true;
       scores = { en: enScore, ar: arScore };
       if (arScore > enScore) chosen = { parsed: ar, text: arText, lang: "ar" };

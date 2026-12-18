@@ -260,6 +260,27 @@ describe("POST /api/stt", () => {
       expect(mocks.create).toHaveBeenCalledTimes(1);
     });
 
+    // Real phone clips of «متى الكلمة الختامية» with the screen on EN (debug_log, 18 Dec 2026).
+    // Scores here are raw mean avg_logprob, before bonuses.
+    it.each([
+      ["Icelandic", "Mata alkalimat alketeimiat.", -0.567, -0.758],
+      ["Hindi", "Mata al-khalimat al-khitamiyat", -0.431, -0.406],
+    ])("turns Arabic that Whisper called %s (in Latin letters) into Arabic", async (detected, latin, enP, arP) => {
+      answer(
+        verbose(latin, detected, { segments: [seg(latin, enP)] }),
+        arOf("متى الكلمة الختامية؟", arP),
+      );
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({
+        text: "متى الكلمة الختامية؟",
+        lang: "ar",
+      });
+    });
+
+    it("keeps English that Whisper called another language when English is far surer", async () => {
+      answer(verbose("Where is the main stage?", "Welsh", { segments: [seg("Where is the main stage?", -0.15)] }), arOf("وير إز ذا مين ستيج", -1.2));
+      expect(await (await post({ audio: clip(), lang: "en" })).json()).toMatchObject({ lang: "en" });
+    });
+
     it("ignores an unknown lang field", async () => {
       answer(enOf("Where is lunch?", -0.3), arOf("وين الغداء؟", -0.36));
       const res = await post({ audio: clip(), lang: "fr" });
