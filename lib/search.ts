@@ -28,6 +28,13 @@ export const PASSAGE_COUNT = 6;
  */
 export const MIN_TOP_SIMILARITY = 0.3;
 
+/**
+ * "hybrid" is the kiosk's search. "vector" is for the eval only (lib/evalMode.ts):
+ * hybrid_search with no query text, so the full-text side finds nothing and the
+ * passages come back in plain vector order (RRF of the vector ranks alone).
+ */
+export type SearchMode = "hybrid" | "vector";
+
 /** A search hit numbered 1..n; `n` is the number the model cites as [n]. */
 export type Passage = {
   n: number;
@@ -78,13 +85,13 @@ class SearchNetworkError extends Error {
 export async function searchPassages(
   queryEmbedding: number[],
   queryText: string,
-  options: { count?: number; client?: SupabaseClient } = {},
+  options: { count?: number; client?: SupabaseClient; mode?: SearchMode } = {},
 ): Promise<Passage[]> {
   const client = options.client ?? getSupabase();
   const call = async () => {
     const result = await client.rpc("hybrid_search", {
       query_embedding: queryEmbedding,
-      query_text: queryText,
+      query_text: options.mode === "vector" ? "" : queryText,
       match_count: options.count ?? PASSAGE_COUNT,
     });
     // supabase-js does not throw when fetch fails: it returns an error whose
