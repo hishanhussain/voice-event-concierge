@@ -46,3 +46,7 @@ next-env.d.ts
 __pycache__/
 .venv/
 .pytest_cache/
+
+# demo video (scripts/demo): generated clips and recordings
+scripts/demo/clips/
+scripts/demo/out/

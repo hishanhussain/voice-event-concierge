@@ -9,7 +9,10 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "load:sessions": "tsx --experimental-websocket scripts/load_sessions.ts"
+    "load:sessions": "tsx --experimental-websocket scripts/load_sessions.ts",
+    "demo:clips": "tsx scripts/demo/make-clips.ts",
+    "demo:record": "tsx scripts/demo/record.ts",
+    "demo:edit": "tsx scripts/demo/edit.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -33,6 +36,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",
