@@ -34,6 +34,7 @@ from dotenv import load_dotenv
 
 import metrics
 from judge import QuotaError, judge
+from kiosk_latency import fetch_kiosk_latency
 from pacing import Pacer
 from report import render
 
@@ -43,6 +44,7 @@ QUESTIONS = HERE / "questions.jsonl"
 AUDIO = HERE / "audio"
 RESULTS = HERE / "results"
 REPORT = HERE / "report.md"
+BASELINE = HERE / "baseline.txt"  # name of the results file "before" means
 
 # Pacing estimates of Groq tokens per chat request (measured 21 Dec 2026):
 # about 2.6K without a tool round, 5.5K with one.
@@ -345,10 +347,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ids", default="", help="comma-separated case ids to run instead")
     p.add_argument("--no-stt", action="store_true", help="skip the speech clips")
     p.add_argument("--rejudge", metavar="FILE", help="score an earlier results file again with the current judge (no app calls)")
+    p.add_argument("--set-baseline", metavar="FILE", help="make this results file the 'before' of the report, then rewrite the report")
+    p.add_argument("--report-only", action="store_true", help="rewrite report.md from the latest full or quick run (no app or Groq calls)")
     args = p.parse_args(argv)
     args.base_url = args.base_url.rstrip("/")
 
     load_dotenv(ROOT / ".env.local", override=False)
+    if args.set_baseline:
+        name = Path(args.set_baseline).name
+        if not (RESULTS / name).exists():
+            print(f"No such results file: eval/results/{name}", file=sys.stderr)
+            return 2
+        BASELINE.write_text(name + "\n", encoding="utf-8")
+        print(f"Baseline is now eval/results/{name}.")
+        return report_only()
+    if args.report_only:
+        return report_only()
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     judge_model = os.environ.get("GROQ_JUDGE_MODEL", "").strip() or "qwen/qwen3.8-27b"
     eval_secret = os.environ.get("EVAL_SECRET", "").strip()
@@ -437,6 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "metrics": metrics.summarize(rows, stt),
         "judge_tokens": judge_tokens,
+        "kiosk_latency": kiosk_snapshot(),
         "hand_check": hand,
         "cases": rows,
         "stt": stt,
@@ -447,10 +462,52 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if aborted else 0
 
 
+def kiosk_snapshot() -> dict[str, Any] | None:
+    """Real kiosk timings from request_log, saved with each run (read-only)."""
+    with httpx.Client() as http:
+        return fetch_kiosk_latency(http, os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY"))
+
+
+def load_baseline() -> tuple[str, dict[str, Any]] | None:
+    if not BASELINE.exists():
+        return None
+    name = BASELINE.read_text(encoding="utf-8").strip()
+    path = RESULTS / name
+    if not name or not path.exists():
+        return None
+    return name, json.loads(path.read_text(encoding="utf-8"))
+
+
+def latest_run() -> tuple[str, dict[str, Any]] | None:
+    """The newest results file of a full or quick run (hand-picked --ids runs are left out)."""
+    for path in sorted(RESULTS.glob("*.json"), key=lambda p: p.stem, reverse=True):
+        r = json.loads(path.read_text(encoding="utf-8"))
+        if not r["run"].get("ids"):
+            return path.name, r
+    return None
+
+
+def report_only() -> int:
+    latest = latest_run()
+    if latest is None:
+        print("No results yet: run the eval first.", file=sys.stderr)
+        return 2
+    name, results = latest
+    kiosk = kiosk_snapshot() or results.get("kiosk_latency")
+    REPORT.write_text(render(results, RESULTS, name, baseline=load_baseline(), kiosk=kiosk), encoding="utf-8")
+    print(f"Wrote eval/report.md from eval/results/{name}.")
+    return 0
+
+
 def write_results(results: dict[str, Any], name: str) -> None:
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / name).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    REPORT.write_text(render(results, RESULTS, name), encoding="utf-8")
+    if results["run"].get("ids"):
+        # A hand-picked few cases: keep the report on the last full or quick run.
+        print(f"\nWrote eval/results/{name}; eval/report.md still shows the last full or quick run.")
+        report_only()
+        return
+    REPORT.write_text(render(results, RESULTS, name, baseline=load_baseline()), encoding="utf-8")
     print(f"\nWrote eval/results/{name} and eval/report.md ({results['run']['duration_s']:.0f} s).")
 
 
@@ -481,6 +538,8 @@ def rejudge(path: Path, groq_key: str, judge_model: str, args: argparse.Namespac
         jt["input"] += t.get("input") or 0
         jt["output"] += t.get("output") or 0
     old["judge_tokens"] = jt
+    if not old.get("kiosk_latency"):
+        old["kiosk_latency"] = kiosk_snapshot()
     if args.hand_check:
         old["hand_check"] = print_hand_check(rows, args.hand_check, args.seed)
     write_results(old, path.stem + "-rejudged.json")
