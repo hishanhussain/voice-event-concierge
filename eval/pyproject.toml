@@ -1,0 +1,20 @@
+[project]
+name = "eval"
+version = "0.1.0"
+description = "Score the kiosk app against questions.jsonl and audio/ (M13)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28",
+    "jiwer>=3.1",
+    "python-dotenv>=1.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

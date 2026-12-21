@@ -28,7 +28,8 @@ export const envSchema = z
     ANTHROPIC_MODEL: withDefault("claude-haiku-5-5"),
     GROQ_API_KEY: optionalSecret,
     GROQ_LLM_MODEL: withDefault("openai/gpt-oss-120b"),
-    GROQ_JUDGE_MODEL: withDefault("openai/gpt-oss-120b"),
+    // The eval judge (eval/judge.py): another free model, so it has its own daily limit.
+    GROQ_JUDGE_MODEL: withDefault("qwen/qwen3.8-27b"),
 
     // Speech
     GROQ_STT_MODEL: withDefault("whisper-large-v3-turbo"),

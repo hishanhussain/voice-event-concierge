@@ -22,7 +22,7 @@ The whole project must run at **$0**. There is no Anthropic credit on this accou
 - Never call a model or endpoint that is paid-only. If a provider returns a billing or quota error, stop and tell the developer; do not work around it.
 - Every external call must go through the provider switch in `lib/llm/` or `lib/embed/`, so a hit limit can move to the free fallback with one env var.
 - Calls in tests use mocks. Real API calls happen only in `eval/` and in manual checks.
-- The LLM judge in `eval/` uses Groq's free model, not Claude. Answers and the judge share Groq's daily limit, so pace eval runs.
+- The LLM judge in `eval/` uses a free Groq model (`qwen/qwen3.8-27b`), not Claude. Groq's free limits are per model, so the judge does not use up the answer model's 100 requests a day.
 - Public routes are rate-limited per IP and capped in size (see Conventions).
 
 ## Stack and free-tier limits
@@ -127,7 +127,7 @@ ANTHROPIC_API_KEY=                     # optional; leave empty (no credit)
 ANTHROPIC_MODEL=claude-haiku-5-5
 GROQ_API_KEY=
 GROQ_LLM_MODEL=openai/gpt-oss-120b
-GROQ_JUDGE_MODEL=openai/gpt-oss-120b
+GROQ_JUDGE_MODEL=qwen/qwen3.8-27b       # eval judge: a different free model, own daily limit
 
 # Speech
 GROQ_STT_MODEL=whisper-large-v3-turbo
