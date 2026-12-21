@@ -21,7 +21,7 @@ One case per line, 40 cases:
 | `id` | string | Unique case id. The prefix gives the group: `en`, `ar` or `unk`. |
 | `lang` | `"en"` or `"ar"` | Language of the question. The answer must come back in this language. |
 | `question` | string | Exact text sent to `/api/chat`, as a visitor would type it or as Whisper would write it. |
-| `expected_answer` | string | The facts a correct answer must contain, written in English for every case so they can be checked against `data/` directly. The judge marks an answer correct when it states these facts, in the case's language, and adds nothing that contradicts `data/`. Extra true detail is fine. For booking cases it describes the proposal the screen should get. For `unk` cases it describes a refusal and names what must not be guessed. |
+| `expected_answer` | string | The facts a correct answer must contain, written in English for every case so they can be checked against `data/` directly. The judge marks an answer correct when it gives the facts here that answer what the question asks, in the case's language, and says nothing that contradicts them. Facts the question does not ask about (a room's seat count in a directions answer) are optional, and extra true detail is fine. A list question needs every item. For booking cases it describes the proposal the screen should get. For `unk` cases it describes a refusal and names what must not be guessed. |
 | `expected_sources` | list of `{ file, ref }` | Every chunk in `data/` that holds the answer. `file` is the file name in `data/`; `ref` is the chunk's `source_ref` as ingest writes it: agenda row (`D1-09`), speaker (`S01`), exhibitor row (`E14`), FAQ number (`FAQ 5`; `FAQ 16` to `FAQ 18` are the Arabic FAQs) or PDF section (`page 1: Entrances`). These are the same `file` and `ref` values the `sources` event sends. Empty for `unk` cases. |
 | `expects_tool` | string or `null` | The tool the model should call: `find_sessions`, `find_exhibitor`, `get_directions` or `propose_booking`. `null` means the search passages are enough, and calling a tool is not wrong. |
 | `answerable` | boolean | `false` for the `unk` cases: the data does not hold the answer, so the right reply is the fixed Help Desk answer in the visitor's language. |
@@ -63,3 +63,23 @@ The clips have no times or dates in them, so number formatting ("14:30" against 
 ## Checking
 
 Every `expected_answer` must be checked by hand against `data/` before the first run. When `data/` or the ingest chunking changes, check `expected_sources` again: refs must match the `source_ref` values in the `chunks` table.
+
+## Running (M13)
+
+The app must be running (`npm run dev`, or a deployed URL with `--base-url`). Keys come from `../.env.local`: `GROQ_API_KEY` for the judge, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to check the `bookings` table, and `EVAL_SECRET` for `--search vector`.
+
+```
+cd eval
+uv run run_eval.py --quick                 # 10 fixed cases, 1 clip per language
+uv run run_eval.py                         # all 40 cases and all clips
+uv run run_eval.py --search vector         # vector-only search (the app honours it only with EVAL_SECRET)
+uv run run_eval.py --quick --hand-check 10 # print 10 random judgements to confirm by hand
+uv run run_eval.py --rejudge results/<file>.json   # score an old run again with the current judge
+uv run pytest                              # metric tests, no network
+```
+
+Each run writes `results/<date>-<time>-<provider>-<search>[-quick].json` and rewrites `report.md`.
+
+- **Judge:** Groq `GROQ_JUDGE_MODEL` (default `qwen/qwen3.8-27b`), never Claude. Code decides where it can: the fixed Help Desk answer is right for `unk` cases and wrong otherwise, and a booking case needs a booking card for the expected session (its `agenda.csv` source). The judge then only checks that the answer sends the visitor to the card.
+- **Free limits:** `pacing.py` keeps the run under Voyage's 3 requests a minute and Groq's 8,000 tokens a minute. Groq's free limits are per model: **100 requests a day** each (seen 21 Dec 2026). The answers use `openai/gpt-oss-120b` (a quick run about 15 requests, a full run about 60) and the judge uses its own model (about 8 and 35). A daily-limit error stops the run and keeps what was scored.
+- **Latency:** server stages come from the `done` event. The first spoken word is measured only in the browser (`request_log.first_audio_ms`).

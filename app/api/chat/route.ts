@@ -13,8 +13,17 @@ import {
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
 import { writeDebugLog } from "@/lib/debugLog";
+import { getEnv } from "@/lib/env";
+import { EVAL_SECRET_HEADER, evalSearchMode } from "@/lib/evalMode";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
-import { isBelowGuard, searchPassages, searchQuery, topSimilarity, type Passage } from "@/lib/search";
+import {
+  isBelowGuard,
+  searchPassages,
+  searchQuery,
+  topSimilarity,
+  type Passage,
+  type SearchMode,
+} from "@/lib/search";
 import { getSupabase } from "@/lib/supabase";
 import { loadBookableSessions } from "@/lib/tools/data";
 import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS, runToolCall, TOOL_SPECS, type ToolOutcome } from "@/lib/tools";
@@ -33,7 +42,7 @@ import type { ToolSource } from "@/lib/tools/types";
  *   event: booking_proposal    { proposal_id, session_id, title, day, date, start_time,
  *                                end_time, room, seat_limit, seats_left, expires_in_s }
  *   event: booking_unavailable { session_id, title, ..., reason: "full" | "not_needed" }
- *   event: done     { request_id, answer_kind, top_similarity, timings, tokens, provider, model, tool_calls }
+ *   event: done     { request_id, answer_kind, top_similarity, timings, tokens, provider, model, tool_calls, search }
  *   event: error    { code, message }                (on failure, last)
  *
  * Tool loop: the model may call the read-only tools in lib/tools for up to
@@ -61,6 +70,9 @@ import type { ToolSource } from "@/lib/tools/types";
  * /api/log with first_audio_ms once the answer starts to sound. The row is
  * written before the stream closes, so it exists by the time the kiosk, which
  * waits for the end of the stream, sends that.
+ *
+ * search is "hybrid", or "vector" when eval/run_eval.py asked for it with the
+ * EVAL_SECRET header (lib/evalMode.ts); visitors always get hybrid.
  *
  * A bad body gets a JSON { error } with status 400 before any stream starts.
  * One request_log row is written per request, success or failure.
@@ -141,6 +153,18 @@ function addTokens(a: number | null, b: number | null): number | null {
   return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
 }
 
+/** EVAL_SECRET is read only for a request that sends the eval header. */
+function searchMode(headers: Headers): SearchMode {
+  if (!headers.has(EVAL_SECRET_HEADER)) return "hybrid";
+  let secret: string | undefined;
+  try {
+    secret = getEnv().EVAL_SECRET;
+  } catch {
+    secret = undefined;
+  }
+  return evalSearchMode(headers, secret);
+}
+
 function jsonError(status: number, error: string): Response {
   return Response.json({ error }, { status });
 }
@@ -163,6 +187,7 @@ export async function POST(request: Request): Promise<Response> {
   const { question, history } = parsed.data;
   // The question decides; the UI toggle only breaks a tie for text with no letters.
   const lang = detectLang(question, parsed.data.lang);
+  const search = searchMode(request.headers);
 
   let llm: LlmProvider;
   try {
@@ -232,6 +257,7 @@ export async function POST(request: Request): Promise<Response> {
           provider: log.provider,
           model: log.model,
           tool_calls: log.tool_calls,
+          search,
         });
       };
       const fail = (code: ChatErrorCode, err: unknown) => {
@@ -257,7 +283,7 @@ export async function POST(request: Request): Promise<Response> {
 
         stage = "search";
         const searchStarted = performance.now();
-        const passages: Passage[] = await searchPassages(embedded.embedding, searchText);
+        const passages: Passage[] = await searchPassages(embedded.embedding, searchText, { mode: search });
         log.search_ms = Math.round(performance.now() - searchStarted);
         log.top_similarity = topSimilarity(passages);
 
