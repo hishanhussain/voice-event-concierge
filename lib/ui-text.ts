@@ -42,6 +42,7 @@ export const UI_TEXT = {
     networkError: "I can't reach the concierge service right now. Please try again, or ask the Help Desk in the Entrance 1 lobby.",
     cutOff: "The answer was cut off. Please try again.",
     requestError: "Sorry, something went wrong with that question. Please try again.",
+    rateLimited: "Lots of questions at once. Please wait a moment, then try again.",
     tooLong: (max: number) => `Please keep your question under ${max} characters.`,
     you: "You asked",
     voice: {
@@ -131,6 +132,7 @@ export const UI_TEXT = {
     networkError: "لا يمكنني الوصول إلى خدمة المساعد الآن. يرجى المحاولة مرة أخرى أو السؤال في مكتب المساعدة في ردهة المدخل 1.",
     cutOff: "انقطعت الإجابة. يرجى المحاولة مرة أخرى.",
     requestError: "عذرًا، حدث خطأ في هذا السؤال. يرجى المحاولة مرة أخرى.",
+    rateLimited: "أسئلة كثيرة في وقت قصير. يرجى الانتظار لحظة ثم المحاولة مرة أخرى.",
     tooLong: (max: number) => `يرجى ألا يزيد سؤالك عن ${max} حرف.`,
     you: "سألت",
     voice: {

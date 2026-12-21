@@ -327,6 +327,10 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
         }),
         signal: controller.signal,
       });
+      if (res.status === 429) {
+        fail(text.rateLimited);
+        return;
+      }
       if (!res.ok || !res.body) {
         fail(text.requestError);
         return;

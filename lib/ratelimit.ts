@@ -34,9 +34,9 @@ export async function checkRateLimit(
   request: Request,
   client: SupabaseClient = getSupabase(),
 ): Promise<boolean> {
-  const env = getEnv();
-  const key = rateLimitKey(route, clientIp(request.headers), env.SUPABASE_SERVICE_ROLE_KEY);
   try {
+    const env = getEnv();
+    const key = rateLimitKey(route, clientIp(request.headers), env.SUPABASE_SERVICE_ROLE_KEY);
     const { data, error } = await client.rpc("hit_rate_limit", {
       key,
       window_seconds: RATE_LIMIT_WINDOW_SECONDS,
