@@ -16,16 +16,16 @@
   "metrics": {
     "answer_accuracy": {
       "all": {
-        "correct": 8,
+        "correct": 9,
         "judged": 10,
         "unjudged": 0,
-        "rate": 0.8
+        "rate": 0.9
       },
       "en": {
-        "correct": 4,
+        "correct": 5,
         "judged": 6,
         "unjudged": 0,
-        "rate": 0.6666666666666666
+        "rate": 0.8333333333333334
       },
       "ar": {
         "correct": 2,
@@ -189,8 +189,8 @@
     "errors": []
   },
   "judge_tokens": {
-    "input": 5489,
-    "output": 311
+    "input": 5777,
+    "output": 315
   },
   "hand_check": [
     "en-11",
@@ -289,7 +289,7 @@
         "language_ok": true,
         "reason": "The answer correctly states the door opening and closing times in English.",
         "tokens": {
-          "input": 649,
+          "input": 685,
           "output": 36
         },
         "by": "llm"
@@ -383,7 +383,7 @@
         "language_ok": true,
         "reason": "The answer provides the correct location, cost, and VIP discount as requested.",
         "tokens": {
-          "input": 651,
+          "input": 687,
           "output": 38
         },
         "by": "llm"
@@ -476,17 +476,17 @@
       "error": null,
       "hit5": false,
       "judge": {
-        "correct": false,
+        "correct": true,
         "refused": false,
         "language_ok": true,
-        "reason": "The answer omits the required room and stage details (Startup Stage in Hall B).",
+        "reason": "The answer correctly identifies the session name and time, which are the required facts for the question.",
         "tokens": {
-          "input": 635,
-          "output": 40
+          "input": 671,
+          "output": 42
         },
         "by": "llm"
       },
-      "correct": false,
+      "correct": true,
       "refused": false
     },
     {
@@ -609,10 +609,10 @@
         "correct": false,
         "refused": false,
         "language_ok": true,
-        "reason": "The answer lists only five companies, missing five required exhibitors from the expected list.",
+        "reason": "The answer lists only five companies, but the question asks for all ten exhibiting in Hall A.",
         "tokens": {
-          "input": 706,
-          "output": 40
+          "input": 742,
+          "output": 42
         },
         "by": "llm"
       },
@@ -715,7 +715,7 @@
         "language_ok": true,
         "reason": "The answer correctly identifies the location of the Workshop Room as requested.",
         "tokens": {
-          "input": 645,
+          "input": 681,
           "output": 36
         },
         "by": "llm"
@@ -821,7 +821,7 @@
         "language_ok": true,
         "reason": "The answer correctly asks for confirmation without providing a code or claiming the seat is taken.",
         "tokens": {
-          "input": 753,
+          "input": 789,
           "output": 40
         },
         "by": "llm"
@@ -919,7 +919,7 @@
         "language_ok": true,
         "reason": "The answer correctly states the location, price, and VIP discount in Arabic.",
         "tokens": {
-          "input": 660,
+          "input": 696,
           "output": 38
         },
         "by": "llm"
@@ -1025,7 +1025,7 @@
         "language_ok": true,
         "reason": "The answer correctly asks for confirmation in Arabic without providing a booking code or claiming the seat is taken.",
         "tokens": {
-          "input": 790,
+          "input": 826,
           "output": 43
         },
         "by": "llm"
