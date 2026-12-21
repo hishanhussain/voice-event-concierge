@@ -27,7 +27,7 @@
 - [x] M12 Eval set
 - [x] M13 Eval script
 - [ ] M14 Fix, compare and measure latency
-- [ ] M15 Harden and ship
+- [x] M15 Harden and ship
 - [ ] M16 README, video and portfolio
 
 ---
