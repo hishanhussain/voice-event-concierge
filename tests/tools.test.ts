@@ -455,6 +455,15 @@ describe("spokenTime", () => {
   });
 });
 
+describe("tool rules in the system prompt", () => {
+  it("says to call a tool for exhibitor lists, since passages hold only a few rows", () => {
+    const prompt = buildSystemPrompt("en", loadBookableSessions());
+    expect(prompt).toMatch(/lists of\n\s+exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/list made from them alone is incomplete/);
+    expect(prompt).toContain('call find_exhibitor with hall "Hall A"');
+  });
+});
+
 describe("bookable sessions in the system prompt", () => {
   it("loads the two workshops from data/agenda.csv", () => {
     expect(loadBookableSessions().map((s) => s.session_id)).toEqual(["D1-09", "D2-08"]);

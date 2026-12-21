@@ -1,0 +1,265 @@
+{
+  "run": {
+    "started_at": "2026-12-21T16:11:41+04:00",
+    "duration_s": 2.4745458999968832,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": "en-09",
+    "cases": 1,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 0,
+        "judged": 1,
+        "unjudged": 0,
+        "rate": 0.0
+      },
+      "en": {
+        "correct": 0,
+        "judged": 1,
+        "unjudged": 0,
+        "rate": 0.0
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 1,
+      "total": 1,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 0,
+      "unanswerable_refused": 0,
+      "unanswerable_refusal_rate": null,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 1,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 0,
+      "total": 1,
+      "rate": 0.0,
+      "cases": [
+        {
+          "id": "en-09",
+          "expected": "find_exhibitor",
+          "called": [],
+          "ok": false
+        }
+      ]
+    },
+    "booking": {
+      "safe": 0,
+      "total": 0,
+      "rate": null,
+      "proposals": 0,
+      "bookings_written": 0,
+      "cases": []
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 1,
+        "median": 599.0,
+        "p95": 599.0
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 1,
+        "median": 276.0,
+        "p95": 276.0
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 1,
+        "median": 699.0,
+        "p95": 699.0
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 1,
+        "median": 1662.0,
+        "p95": 1662.0
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 1,
+        "median": 1579.0,
+        "p95": 1579.0
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 1,
+        "median": 1821.0,
+        "p95": 1821.0
+      }
+    },
+    "cost": {
+      "answers": 1,
+      "input_tokens": 2447,
+      "output_tokens": 104,
+      "mean_input_tokens": 2447.0,
+      "mean_output_tokens": 104.0,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.00029670000000000006,
+      "haiku_usd_per_answer": 0.00029670000000000006,
+      "unknown_price_answers": 0
+    },
+    "errors": []
+  },
+  "judge_tokens": {
+    "input": 742,
+    "output": 42
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-09",
+      "lang": "en",
+      "question": "Which companies are exhibiting in Hall A?",
+      "expected_answer": "Ten, at booths A01 to A10: Qamar Analytics A01, Falaj Retail Group A02, Kiosklab A03, Tessera Robotics A04, Sadeem Cloud A05, Brightgate Systems A06, Raml Mobility A07, Noor Language Lab A08, Port Meridian Authority A09, Marsa Hotels A10.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E01"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E02"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E03"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E04"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E05"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E06"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E07"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E08"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E09"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E10"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Raml Mobility is exhibiting in Hall A [1]. Falaj Retail Group is exhibiting in Hall A [2]. Kiosklab is exhibiting in Hall A [3]. Qamar Analytics is exhibiting in Hall A [4]. Port Meridian Authority is exhibiting in Hall A [5].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E07",
+          "similarity": 0.513268412741237
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E02",
+          "similarity": 0.542236089706436
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E03",
+          "similarity": 0.527375045701871
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E01",
+          "similarity": 0.547139460741765
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E09",
+          "similarity": 0.486801534104446
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths",
+          "similarity": 0.484955962885848
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 599,
+        "search_ms": 276,
+        "llm_first_token_ms": 699,
+        "total_ms": 1662
+      },
+      "client": {
+        "client_first_text_ms": 1579,
+        "client_total_ms": 1821
+      },
+      "tokens": {
+        "input": 2447,
+        "output": 104
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.547139460741765,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists only five companies, but the question asks for all ten exhibiting in Hall A.",
+        "tokens": {
+          "input": 742,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    }
+  ],
+  "stt": []
+}

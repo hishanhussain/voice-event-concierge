@@ -116,3 +116,5 @@ Judgements printed for a person to confirm: en-11, en-06, en-19, en-02, ar-08, a
 | 2026-12-21-1526-groq-hybrid-quick.json | quick | groq / hybrid | 10 | 60% | 88% | 100% | 0% | 80% | 100% |
 | 2026-12-21-1534-groq-hybrid-quick-rejudged.json | quick | groq / hybrid | 10 | 90% | 88% | 100% | 0% | 80% | 100% |
 | 2026-12-21-1534-groq-hybrid-quick.json | quick | groq / hybrid | 10 | 60% | 88% | 100% | 0% | 80% | 100% |
+| 2026-12-21-1611-groq-hybrid-ids.json | full | groq / hybrid | 1 | 0% | 100% | n/a | 0% | 0% | n/a |
+| 2026-12-21-1643-groq-hybrid-ids.json | full | groq / hybrid | 1 | 100% | 100% | n/a | 0% | 100% | n/a |
