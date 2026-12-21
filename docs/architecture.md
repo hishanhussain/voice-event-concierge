@@ -6,59 +6,27 @@ The browser only records and speaks. The server does the rest: speech to text, s
 
 ## Diagram
 
+Colours: **blue** runs in the kiosk browser, **yellow** is a Vercel route (public routes are limited to 10 requests a minute per hashed IP), **green** is a free model API, **grey** is Supabase.
+
 ```mermaid
 flowchart LR
-  subgraph Browser["Kiosk browser (Next.js page)"]
-    Mic["Mic button<br/>recorder.ts"]
-    Speak["Sentence splitter + speaker<br/>sentences.ts, speak.ts"]
-    Cards["Answer, source cards,<br/>booking card"]
-    WebSpeech["Web Speech API<br/>(STT fallback)"]
-  end
+  Mic["Kiosk: mic<br/>(Web Speech fallback)"]:::browser -- "audio ≤15 s" --> STT["/api/stt"]:::route
+  STT --> Whisper["Groq Whisper"]:::provider
+  STT -- text --> Chat["/api/chat"]:::route
+  Chat --> Embed["Voyage embeddings<br/>(Cloudflare fallback)"]:::provider
+  Chat --> Search["hybrid_search()<br/>vector + full-text, RRF"]:::db
+  Chat -- "top 6 passages<br/>+ 4 tools" --> LLM["Groq gpt-oss-120b<br/>(Claude Haiku switchable)"]:::provider
+  LLM -- propose_booking --> Proposals[("pending proposal<br/>expires in 2 min")]:::db
+  Chat --> ReqLog[("request_log<br/>no audio, text or IP")]:::db
+  Chat -- "streamed answer<br/>+ sources" --> Screen["Kiosk: answer, source cards,<br/>booking card, voice"]:::browser
+  Screen -. "optional voice" .-> TTS["/api/tts"]:::route --> Orpheus["Groq Orpheus"]:::provider
+  Screen -- "Confirm / yes" --> Confirm["/api/bookings/confirm"]:::route
+  Confirm -- "confirm_booking():<br/>one transaction" --> Bookings[("bookings")]:::db
 
-  subgraph Vercel["Vercel Hobby (Node.js functions)"]
-    STT["/api/stt"]
-    Chat["/api/chat"]
-    TTS["/api/tts<br/>(optional voice)"]
-    Confirm["/api/bookings/confirm"]
-    Log["/api/log"]
-    Health["/api/health?deep=1"]
-    RL["Rate limit<br/>10/min per hashed IP"]
-  end
-
-  subgraph Providers["Free model APIs"]
-    Whisper["Groq Whisper<br/>whisper-large-v3-turbo"]
-    LLM["Groq openai/gpt-oss-120b<br/>(Claude Haiku 5.5 switchable)"]
-    Orpheus["Groq Orpheus TTS"]
-    Embed["Voyage voyage-4<br/>(Cloudflare bge-m3 fallback)"]
-  end
-
-  subgraph Supabase["Supabase Free (Postgres)"]
-    Search["hybrid_search()<br/>pgvector + full-text, RRF k=60"]
-    Proposals[("booking_proposals<br/>2 min expiry")]
-    ConfirmFn["confirm_booking()<br/>one transaction"]
-    Bookings[("bookings")]
-    ReqLog[("request_log<br/>no audio, no text, no IP")]
-  end
-
-  Mic -- "audio clip ≤15 s" --> STT --> Whisper
-  Mic -. "if STT is limited" .-> WebSpeech
-  STT -- text --> Chat
-  WebSpeech -- text --> Chat
-  Chat --> Embed
-  Chat --> Search
-  Chat -- "top 6 passages + 4 tools" --> LLM
-  LLM -- "propose_booking" --> Proposals
-  Chat -- "SSE stream" --> Cards
-  Chat -- "SSE stream" --> Speak
-  Speak -. "optional" .-> TTS --> Orpheus
-  Cards -- "tap Confirm or say yes" --> Confirm --> ConfirmFn --> Bookings
-  ConfirmFn -. "checks" .-> Proposals
-  Chat --> ReqLog
-  Log --> ReqLog
-  Health --> Search
-  RL -.- STT
-  RL -.- Chat
-  RL -.- TTS
+  classDef browser fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+  classDef route fill:#fef9c3,stroke:#a16207,color:#0f172a
+  classDef provider fill:#dcfce7,stroke:#15803d,color:#0f172a
+  classDef db fill:#e7e5e4,stroke:#57534e,color:#0f172a
 ```
 
 ## Request flow
