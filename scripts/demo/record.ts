@@ -20,6 +20,9 @@
  * booking shot writes one real booking; the script prints its code so it can
  * be removed with cleanup-booking.ts.
  *
+ * Before each new question it pauses 30 s, so Voyage's 3-a-minute embedding
+ * limit is never hit; markers.json lists the pauses and edit.ts cuts them.
+ *
  * Writes scripts/demo/out/raw.mkv and scripts/demo/out/markers.json (when each
  * shot starts and ends, in seconds from the start of the recording).
  */
@@ -27,7 +30,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { CLIP_DIR, OUT_DIR, type Lang, type Marker, type ShotId } from "./shots";
+import { CLIP_DIR, OUT_DIR, QUESTION_GAP_SECONDS, type Gap, type Lang, type Marker, type ShotId } from "./shots";
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(name);
@@ -82,7 +85,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let recordStart = 0;
 const markers: Marker[] = [];
+const gaps: Gap[] = [];
 const now = () => (Date.now() - recordStart) / 1000;
+
+/** Pauses before the next question (Voyage's 3-a-minute limit); edit.ts cuts the pause out. */
+async function gap() {
+  const start = now();
+  console.log(`${start.toFixed(1)}s  (pause ${QUESTION_GAP_SECONDS} s, cut later)`);
+  await sleep(QUESTION_GAP_SECONDS * 1000);
+  gaps.push({ start, end: now() });
+}
 
 async function shot(id: ShotId, run: () => Promise<void>) {
   const start = now();
@@ -204,6 +216,7 @@ async function main() {
       await page.getByRole("button", { name: LABEL.close, exact: true }).click();
       await sleep(500);
     });
+    await gap();
     await shot("en-book", async () => {
       const n = await ask(page, "en-book", "en");
       await answered(page, n, "en");
@@ -216,10 +229,12 @@ async function main() {
       await quiet(page);
       await sleep(1_500);
     });
+    await gap();
     await shot("en-hotel", async () => {
       const n = await ask(page, "en-hotel", "en");
       await answered(page, n, "en");
     });
+    await gap();
     await shot("ar-doors", async () => {
       await page.getByRole("button", { name: LABEL.arabic, exact: true }).click();
       await sleep(1_500);
@@ -246,7 +261,7 @@ async function main() {
   } finally {
     await stopCapture(ff);
     await browser.close();
-    writeFileSync(join(OUT_DIR, "markers.json"), JSON.stringify({ baseUrl, bookingCode, markers }, null, 2));
+    writeFileSync(join(OUT_DIR, "markers.json"), JSON.stringify({ baseUrl, bookingCode, markers, gaps }, null, 2));
   }
 
   console.log(`\nRaw video: ${raw} (${now().toFixed(0)} s)`);

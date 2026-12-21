@@ -34,5 +34,14 @@ export type ShotId = keyof typeof CAPTIONS;
 
 export type Marker = { shot: ShotId; start: number; end: number };
 
+/** A pause between questions, cut out by edit.ts. */
+export type Gap = { start: number; end: number };
+
+/**
+ * Seconds of pause before each new question. Voyage allows 3 embedding
+ * requests a minute without a card; 30 s apart keeps it at 2.
+ */
+export const QUESTION_GAP_SECONDS = 30;
+
 export const OUT_DIR = "scripts/demo/out";
 export const CLIP_DIR = "scripts/demo/clips";
