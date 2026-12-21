@@ -25,7 +25,7 @@
 - [x] M10 Voice out
 - [x] M11 Kiosk mode
 - [x] M12 Eval set
-- [ ] M13 Eval script
+- [x] M13 Eval script
 - [ ] M14 Fix, compare and measure latency
 - [ ] M15 Harden and ship
 - [ ] M16 README, video and portfolio
