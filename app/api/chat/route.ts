@@ -14,6 +14,7 @@ import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
 import { writeDebugLog } from "@/lib/debugLog";
 import { getEnv } from "@/lib/env";
+import { checkRateLimit } from "@/lib/ratelimit";
 import { EVAL_SECRET_HEADER, evalSearchMode } from "@/lib/evalMode";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
 import {
@@ -73,6 +74,10 @@ import type { ToolSource } from "@/lib/tools/types";
  *
  * search is "hybrid", or "vector" when eval/run_eval.py asked for it with the
  * EVAL_SECRET header (lib/evalMode.ts); visitors always get hybrid.
+ *
+ * Rate limit (CLAUDE.md): RATE_LIMIT_PER_MIN requests a minute per IP, checked
+ * first, before the body is read. Over it: JSON { error, code: "rate_limited" }
+ * with status 429, and the kiosk asks the visitor to wait a moment.
  *
  * A bad body gets a JSON { error } with status 400 before any stream starts.
  * One request_log row is written per request, success or failure.
@@ -171,6 +176,10 @@ function jsonError(status: number, error: string): Response {
 
 export async function POST(request: Request): Promise<Response> {
   const started = performance.now();
+
+  if (!(await checkRateLimit("chat", request))) {
+    return Response.json({ error: "too many requests, please wait a moment", code: "rate_limited" }, { status: 429 });
+  }
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return jsonError(413, "body is too large");

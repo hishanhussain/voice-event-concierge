@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ErrorState } from "@/components/ErrorState";
 import { RichText } from "@/components/RichText";
 import type { BookingCardState } from "@/lib/booking";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
@@ -132,18 +133,7 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, chil
         )}
 
         {turn.status === "error" && (
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-amber-50 p-4 text-xl text-amber-950">
-            <p role="alert" className="min-w-0 flex-1">
-              {turn.error}
-            </p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="min-h-14 rounded-full bg-amber-900 px-6 text-lg font-semibold text-white active:bg-amber-950 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-900"
-            >
-              {t.tryAgain}
-            </button>
-          </div>
+          <ErrorState message={turn.error ?? ""} action={{ label: t.tryAgain, onClick: onRetry }} />
         )}
 
         {children}

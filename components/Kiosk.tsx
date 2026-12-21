@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { AnswerView, type Turn } from "@/components/AnswerView";
 import { AttractScreen } from "@/components/AttractScreen";
 import { BookingCard } from "@/components/BookingCard";
+import { ErrorState } from "@/components/ErrorState";
 import { enterFullscreen, FullscreenButton } from "@/components/FullscreenButton";
 import { HandoffQR } from "@/components/HandoffQR";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/booking";
 import { HANDOFF_LANG_PARAM, HANDOFF_QUESTION_PARAM, type Handoff } from "@/lib/handoff";
 import { createIdleTimer, watchActivity, type IdleTimer } from "@/lib/idle";
+import { getOnline, getServerOnline, subscribeOnline } from "@/lib/online";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
@@ -165,6 +167,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
   const idle = useRef<IdleTimer | null>(null);
 
   const t = UI_TEXT[uiLang];
+  const online = useSyncExternalStore(subscribeOnline, getOnline, getServerOnline);
   const tooLong = draft.trim().length > MAX_QUESTION_CHARS;
 
   // The whole document follows the UI language, so scrollbars, the dialog
@@ -327,6 +330,10 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
         }),
         signal: controller.signal,
       });
+      if (res.status === 429) {
+        fail(text.rateLimited);
+        return;
+      }
       if (!res.ok || !res.body) {
         fail(text.requestError);
         return;
@@ -592,6 +599,12 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
           {!kiosk && !handoff && <FullscreenButton lang={uiLang} />}
         </div>
       </header>
+
+      {!online && (
+        <div className="px-4 pt-3 sm:px-6">
+          <ErrorState live="status" message={t.offline} />
+        </div>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] landscape:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] landscape:grid-rows-1">
         <div
