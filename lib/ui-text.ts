@@ -43,6 +43,7 @@ export const UI_TEXT = {
     cutOff: "The answer was cut off. Please try again.",
     requestError: "Sorry, something went wrong with that question. Please try again.",
     rateLimited: "Lots of questions at once. Please wait a moment, then try again.",
+    offline: "No network connection right now. I'll be ready again as soon as it's back. The Help Desk in the Entrance 1 lobby can help meanwhile.",
     tooLong: (max: number) => `Please keep your question under ${max} characters.`,
     you: "You asked",
     voice: {
@@ -133,6 +134,7 @@ export const UI_TEXT = {
     cutOff: "انقطعت الإجابة. يرجى المحاولة مرة أخرى.",
     requestError: "عذرًا، حدث خطأ في هذا السؤال. يرجى المحاولة مرة أخرى.",
     rateLimited: "أسئلة كثيرة في وقت قصير. يرجى الانتظار لحظة ثم المحاولة مرة أخرى.",
+    offline: "لا يوجد اتصال بالشبكة الآن. سأكون جاهزًا فور عودته. يمكن لمكتب المساعدة في ردهة المدخل 1 مساعدتك في الأثناء.",
     tooLong: (max: number) => `يرجى ألا يزيد سؤالك عن ${max} حرف.`,
     you: "سألت",
     voice: {
