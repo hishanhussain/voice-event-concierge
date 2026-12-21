@@ -16,16 +16,16 @@
   "metrics": {
     "answer_accuracy": {
       "all": {
-        "correct": 7,
+        "correct": 8,
         "judged": 10,
         "unjudged": 0,
-        "rate": 0.7
+        "rate": 0.8
       },
       "en": {
-        "correct": 3,
+        "correct": 4,
         "judged": 6,
         "unjudged": 0,
-        "rate": 0.5
+        "rate": 0.6666666666666666
       },
       "ar": {
         "correct": 2,
@@ -189,8 +189,8 @@
     "errors": []
   },
   "judge_tokens": {
-    "input": 4801,
-    "output": 319
+    "input": 5489,
+    "output": 311
   },
   "hand_check": [
     "en-11",
@@ -289,7 +289,7 @@
         "language_ok": true,
         "reason": "The answer correctly states the door opening and closing times in English.",
         "tokens": {
-          "input": 563,
+          "input": 649,
           "output": 36
         },
         "by": "llm"
@@ -381,10 +381,10 @@
         "correct": true,
         "refused": false,
         "language_ok": true,
-        "reason": "The answer correctly states the location, cost, and VIP discount as per the expected facts.",
+        "reason": "The answer provides the correct location, cost, and VIP discount as requested.",
         "tokens": {
-          "input": 565,
-          "output": 41
+          "input": 651,
+          "output": 38
         },
         "by": "llm"
       },
@@ -479,10 +479,10 @@
         "correct": false,
         "refused": false,
         "language_ok": true,
-        "reason": "Missing the room (Startup Stage in Hall B) and session code (D1-10).",
+        "reason": "The answer omits the required room and stage details (Startup Stage in Hall B).",
         "tokens": {
-          "input": 549,
-          "output": 43
+          "input": 635,
+          "output": 40
         },
         "by": "llm"
       },
@@ -611,7 +611,7 @@
         "language_ok": true,
         "reason": "The answer lists only five companies, missing five required exhibitors from the expected list.",
         "tokens": {
-          "input": 620,
+          "input": 706,
           "output": 40
         },
         "by": "llm"
@@ -710,17 +710,17 @@
       "error": null,
       "hit5": true,
       "judge": {
-        "correct": false,
+        "correct": true,
         "refused": false,
         "language_ok": true,
-        "reason": "Missing expected facts about seat count, quiet room location, and lift availability.",
+        "reason": "The answer correctly identifies the location of the Workshop Room as requested.",
         "tokens": {
-          "input": 559,
-          "output": 38
+          "input": 645,
+          "output": 36
         },
         "by": "llm"
       },
-      "correct": false,
+      "correct": true,
       "refused": false
     },
     {
@@ -821,7 +821,7 @@
         "language_ok": true,
         "reason": "The answer correctly asks for confirmation without providing a code or claiming the seat is taken.",
         "tokens": {
-          "input": 667,
+          "input": 753,
           "output": 40
         },
         "by": "llm"
@@ -917,9 +917,9 @@
         "correct": true,
         "refused": false,
         "language_ok": true,
-        "reason": "The answer correctly states the location, price, and VIP policy in Arabic.",
+        "reason": "The answer correctly states the location, price, and VIP discount in Arabic.",
         "tokens": {
-          "input": 574,
+          "input": 660,
           "output": 38
         },
         "by": "llm"
@@ -1025,7 +1025,7 @@
         "language_ok": true,
         "reason": "The answer correctly asks for confirmation in Arabic without providing a booking code or claiming the seat is taken.",
         "tokens": {
-          "input": 704,
+          "input": 790,
           "output": 43
         },
         "by": "llm"
