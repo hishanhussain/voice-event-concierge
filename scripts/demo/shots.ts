@@ -11,7 +11,7 @@ export type Clip = { id: string; lang: Lang; text: string };
 
 export const CLIPS: Clip[] = [
   { id: "en-parking", lang: "en", text: "Where can I park, and how much does it cost?" },
-  { id: "en-book", lang: "en", text: "Please book me a seat at the Prompt and eval clinic." },
+  { id: "en-book", lang: "en", text: "Please book me a seat at the Prompt clinic workshop." },
   { id: "en-yes", lang: "en", text: "Yes, please." },
   { id: "en-hotel", lang: "en", text: "Can you recommend a hotel near the venue?" },
   { id: "ar-doors", lang: "ar", text: "متى تفتح الأبواب يوم السابع عشر من مارس؟" },
