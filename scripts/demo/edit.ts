@@ -1,14 +1,16 @@
 /**
- * Cuts the raw recording into the demo video and the README GIF.
+ * Turns the raw recording into the demo video and the README GIF.
  *
- *   npx tsx scripts/demo/edit.ts
+ *   npx tsx scripts/demo/edit.ts [--cut]
  *
- * Reads scripts/demo/out/raw.mkv and markers.json from record.ts. Keeps each
- * shot from its start to its end (the waits between shots are dropped),
- * scales to 1920x1080, and burns in one caption per shot. Writes:
+ * Reads scripts/demo/out/raw.mkv and markers.json from record.ts. By default
+ * the video is one continuous take, from the start of the first shot to the
+ * end of the last, with nothing cut out. With --cut, only each shot is kept
+ * and the gaps between shots are dropped. Either way it is scaled to
+ * 1920x1080 with one caption per shot burned in. Writes:
  *   scripts/demo/out/demo.mp4   the video (upload it; too big for git)
  *   docs/demo.gif               the English question shot, for the README
- * Prints the length and warns if it is over 90 seconds.
+ * Prints the length; with --cut it also warns if that is over 90 seconds.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +18,7 @@ import { join } from "node:path";
 import { CAPTIONS, OUT_DIR, type Marker } from "./shots";
 
 const MAX_SECONDS = 90;
+const CUT = process.argv.includes("--cut");
 const GIF_SHOT = "en-parking";
 
 const { markers } = JSON.parse(readFileSync(join(OUT_DIR, "markers.json"), "utf8")) as { markers: Marker[] };
@@ -27,29 +30,41 @@ function srtTime(s: number): string {
   return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
 }
 
-// Captions on the cut timeline.
-let t = 0;
+// The parts of raw.mkv that are kept: every shot (--cut), or one span from the first to the last.
+const first = markers[0];
+const last = markers[markers.length - 1];
+const spans = CUT ? markers.map((m) => ({ start: m.start, end: m.end })) : [{ start: first.start, end: last.end }];
+
+// Captions on the output timeline. In one take, a caption runs until the next shot starts.
 const srt: string[] = [];
 markers.forEach((m, i) => {
-  const length = m.end - m.start;
   const caption = CAPTIONS[m.shot];
-  if (caption) srt.push(`${i + 1}\n${srtTime(t)} --> ${srtTime(t + length)}\n${caption}\n`);
-  t += length;
+  if (!caption) return;
+  let from: number;
+  let to: number;
+  if (CUT) {
+    from = markers.slice(0, i).reduce((sum, p) => sum + (p.end - p.start), 0);
+    to = from + (m.end - m.start);
+  } else {
+    from = m.start - first.start;
+    to = (markers[i + 1]?.start ?? last.end) - first.start;
+  }
+  srt.push(`${i + 1}\n${srtTime(from)} --> ${srtTime(to)}\n${caption}\n`);
 });
 writeFileSync(join(OUT_DIR, "captions.srt"), srt.join("\n"), "utf8");
-const total = t;
+const total = spans.reduce((sum, p) => sum + (p.end - p.start), 0);
 
-// One trim per shot, then concat, then scale and captions.
-const parts = markers.map(
+// One trim per span, then concat, then scale and captions.
+const parts = spans.map(
   (m, i) =>
     `[0:v]trim=${m.start.toFixed(3)}:${m.end.toFixed(3)},setpts=PTS-STARTPTS[v${i}];` +
     `[0:a]atrim=${m.start.toFixed(3)}:${m.end.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`,
 );
-const concatInputs = markers.map((_, i) => `[v${i}][a${i}]`).join("");
-const style = "FontName=Segoe UI,FontSize=20,PrimaryColour=&H00FFFFFF,BackColour=&H99000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=28";
+const concatInputs = spans.map((_, i) => `[v${i}][a${i}]`).join("");
+const style = "FontName=Segoe UI,FontSize=13,PrimaryColour=&H00FFFFFF,BackColour=&H99000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=28";
 const filter =
   parts.join(";") +
-  `;${concatInputs}concat=n=${markers.length}:v=1:a=1[cv][ca]` +
+  `;${concatInputs}concat=n=${spans.length}:v=1:a=1[cv][ca]` +
   `;[cv]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,subtitles=captions.srt:force_style='${style}'[outv]`;
 
 // Run from OUT_DIR so the subtitles path needs no escaping.
@@ -72,8 +87,8 @@ if (gifShot) {
   );
 }
 
-console.log(`Video: ${join(OUT_DIR, "demo.mp4")} (${total.toFixed(1)} s)`);
+console.log(`Video: ${join(OUT_DIR, "demo.mp4")} (${total.toFixed(1)} s, ${CUT ? "shots cut together" : "one continuous take"})`);
 if (gifShot) console.log("GIF:   docs/demo.gif");
-if (total > MAX_SECONDS) {
+if (CUT && total > MAX_SECONDS) {
   console.warn(`Over ${MAX_SECONDS} s by ${(total - MAX_SECONDS).toFixed(1)} s: shorten a shot (the eval scroll or a long answer).`);
 }
