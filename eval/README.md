@@ -75,6 +75,8 @@ uv run run_eval.py                         # all 40 cases and all clips
 uv run run_eval.py --search vector         # vector-only search (the app honours it only with EVAL_SECRET)
 uv run run_eval.py --quick --hand-check 10 # print 10 random judgements to confirm by hand
 uv run run_eval.py --rejudge results/<file>.json   # score an old run again with the current judge
+uv run run_eval.py --set-baseline results/<file>.json   # the "before" of the report's before/after table
+uv run run_eval.py --report-only           # rewrite report.md from the latest run (no app or Groq calls)
 uv run pytest                              # metric tests, no network
 ```
 
@@ -82,4 +84,5 @@ Each run writes `results/<date>-<time>-<provider>-<search>[-quick].json` and rew
 
 - **Judge:** Groq `GROQ_JUDGE_MODEL` (default `qwen/qwen3.8-27b`), never Claude. Code decides where it can: the fixed Help Desk answer is right for `unk` cases and wrong otherwise, and a booking case needs a booking card for the expected session (its `agenda.csv` source). The judge then only checks that the answer sends the visitor to the card.
 - **Free limits:** `pacing.py` keeps the run under Voyage's 3 requests a minute and Groq's 8,000 tokens a minute. Groq's free limits are per model: **100 requests a day** each (seen 21 Dec 2026). The answers use `openai/gpt-oss-120b` (a quick run about 15 requests, a full run about 60) and the judge uses its own model (about 8 and 35). A daily-limit error stops the run and keeps what was scored.
-- **Latency:** server stages come from the `done` event. The first spoken word is measured only in the browser (`request_log.first_audio_ms`).
+- **Report:** `report.md` shows the latest full or quick run (a `--ids` run never replaces it). It also has a before/after table against `baseline.txt`, and the 2x2 comparison (Groq or Haiku 5.5, hybrid or vector) from the latest run of each. A quick run stands in, marked, until a full run exists.
+- **Latency:** eval stages come from the `done` event and `/api/stt`. Kiosk stages, including the first spoken word, come from real kiosk use in `request_log` over the last 30 days: rows with a speech or first-audio time, which the eval never sends (`kiosk_latency.py`).
