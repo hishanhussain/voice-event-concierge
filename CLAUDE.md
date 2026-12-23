@@ -33,8 +33,8 @@ Limits read on 9 Dec 2026 from each provider's own pages. Recheck when creating 
 | --- | --- | --- | --- |
 | Speech to text, EN + AR | Groq `whisper-large-v3-turbo` | about 20 req/min, 2,000 req/day, 7,200 audio s/hour (exact numbers on the Groq Limits page) | Browser Web Speech API (`en-US`, `ar-AE`) |
 | Text to speech | Browser `speechSynthesis` | Arabic voice depends on device and browser | Groq Orpheus `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`: 200 chars per request, about 100 req/day, WAV only |
-| LLM | Groq `openai/gpt-oss-120b` | 30 req/min, 1,000 req/day, 200K tokens/day | Claude Haiku 5.5 (`claude-haiku-5-5`), only if Anthropic credit is added later; otherwise a friendly "busy, please try again" answer |
-| Embeddings | Voyage `voyage-4` (1024 dims) | 200M free tokens; dataset is under 10K tokens | Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), 10,000 Neurons/day |
+| LLM | Groq `openai/gpt-oss-120b` | 30 req/min, 1,000 req/day, 200K tokens/day | Wait for retry-after and retry once if it is 6 s or less; then Claude Haiku 5.5 (`claude-haiku-5-5`), only if Anthropic credit is added later; otherwise the daily-limit or per-minute-limit card (a friendly "busy" answer for anything else) |
+| Embeddings | Voyage `voyage-4` (1024 dims) | 200M free tokens; dataset is under 10K tokens | Cached query embeddings, then keyword-only search on a 429; Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), 10,000 Neurons/day |
 | DB, vectors, bookings | Supabase Free (Postgres + pgvector + full-text) | 500 MB, 2 projects, pauses after 7 days of low activity | none needed |
 | Hosting | Vercel Hobby, Next.js | 1M function calls, 100 GB transfer a month, 5 min max per function | Cloudflare Workers |
 | CI and keep-alive | GitHub Actions (public repo) | free for public repos | none needed |
@@ -96,10 +96,12 @@ The browser only records audio and speaks. `/api/stt` turns a clip into text. `/
 - `sessions`: session_id (e.g. `D1-09`), day, date, start_time, end_time, title, track, room, speaker_ids, description, seat_limit (null = no booking needed; 30 for the two workshops).
 - `booking_proposals`: id (uuid), session_id, created_at, expires_at (2 minutes), status (`pending`, `confirmed`, `expired`).
 - `bookings`: id, session_id, booking_code (6 chars, unambiguous letters and digits), created_at.
-- `request_log`: id, created_at, lang, provider, model, input_tokens, output_tokens, stt_ms, embed_ms, search_ms, first_token_ms, total_ms, first_audio_ms, tool_calls, answer_kind (`llm`, `llm_fallback`, `help_desk`, `busy`), top_similarity, error. No audio, no transcript text, no IP.
+- `request_log`: id, created_at, lang, provider, model, input_tokens, output_tokens, stt_ms, embed_ms, search_ms, first_token_ms, total_ms, first_audio_ms, tool_calls, answer_kind (`llm`, `llm_fallback`, `help_desk`, `busy`, `daily_limit`, `minute_limit`), top_similarity, error, and since migration 0007 llm_retries, cached_input_tokens, embed_source (`voyage`, `cloudflare`, `cache`, `keyword_only`). No audio, no transcript text, no IP. A Groq daily-limit error starts with `groq_daily_limit`.
 - `debug_log` (test only, migration 0006): what Whisper heard with its language scores, and each question with its full answer. Written only when `DEBUG_LOG=1` (`lib/debugLog.ts`), on for localhost and Vercel Preview only; off on Production since M15 (21 Dec 2026), because it stores what visitors say. Rows are deleted after 7 days. This is the one exception to "no transcript text", for checking voice tests word by word.
 - `rate_limits`: key, window_start, count.
-- SQL functions: `hybrid_search(query_embedding, query_text, match_count)` (returns the RRF `score` and the cosine `similarity` per passage), `confirm_booking(proposal_id)` (one transaction: checks proposal is pending and unexpired, checks seats left, inserts booking, marks proposal confirmed), `hit_rate_limit(key, window_seconds, max_hits)`.
+- `query_embedding_cache` (0007): key (sha256 of `<provider>:<model>:<normalised question>`; the question itself is never stored), embedding `vector(1024)`, created_at, last_used_at, hits. Filled by `/api/chat` and `npm run warm-cache`.
+- `llm_quota` (0007): one row per model, written from Groq's `x-ratelimit-*` headers on every response (never estimated): daily_limit, remaining, reset_seconds, minute_token_limit, minute_tokens_remaining, minute_reset_seconds, read_at. Read by `GET /api/quota`.
+- SQL functions: `hybrid_search(query_embedding, query_text, match_count)` (returns the RRF `score` and the cosine `similarity` per passage), `confirm_booking(proposal_id)` (one transaction: checks proposal is pending and unexpired, checks seats left, inserts booking, marks proposal confirmed), `hit_rate_limit(key, window_seconds, max_hits)`, `keyword_search(query_text, match_count default 6)` (0007: the full-text half of hybrid_search, similarity null; used when Voyage answers 429).
 
 Row Level Security is on for every table with no public policies; only the server (service role) reads and writes.
 
@@ -152,6 +154,8 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 RATE_LIMIT_PER_MIN=10
 EVAL_SECRET=                           # long random string; lets eval/ pick vector or hybrid search
 DEBUG_LOG=                             # test only: 1 keeps transcripts and answers in debug_log (7 days); never on Production
+GROQ_FORCE_DAILY_LIMIT=                # dev only: 1 fakes Groq's daily 429 to show the limit card; ignored unless NODE_ENV=development
+NEXT_PUBLIC_DEMO_VIDEO_URL=            # optional: demo video linked from the daily-limit card (hidden if empty)
 ```
 
 ## Commands
@@ -162,6 +166,7 @@ npm run build          # production build
 npm run lint           # ESLint
 npm run typecheck      # tsc --noEmit
 npm test               # Vitest
+npm run warm-cache     # embed the suggested and eval questions into query_embedding_cache (one Voyage call every 21 s)
 
 npx supabase db push   # apply migrations (or paste SQL into the Supabase SQL editor)
 

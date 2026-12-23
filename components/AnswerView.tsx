@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { ErrorState } from "@/components/ErrorState";
+import { LimitNotice } from "@/components/LimitNotice";
 import { RichText } from "@/components/RichText";
 import type { BookingCardState } from "@/lib/booking";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
 import { describeSource } from "@/lib/sources";
-import { citedNumbers, type AnswerKind, type SourcePassage } from "@/lib/stream";
+import { citedNumbers, type AnswerKind, type LimitNoticeData, type SourcePassage } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
 
 export type TurnStatus = "searching" | "answering" | "done" | "error";
@@ -22,6 +23,10 @@ export type Turn = {
   error?: string;
   /** A booking card from propose_booking, if the model called it. */
   booking?: BookingCardState;
+  /** With a daily_limit or minute_limit answer: the limit, for the notice card. */
+  notice?: LimitNoticeData;
+  /** "keyword_only": answered with keyword search, the embedding service being at its limit. */
+  embedSource?: string | null;
 };
 
 type Props = {
@@ -34,6 +39,8 @@ type Props = {
   onListen?: () => void;
   /** Shown under the answer text, e.g. the booking card. */
   children?: ReactNode;
+  /** For a minute_limit answer: seconds until the visitor can ask again. */
+  secondsLeft?: number | null;
 };
 
 function Dots() {
@@ -55,9 +62,15 @@ function Dots() {
  * chips that open source n. The chip's visible pill is small so the text
  * stays readable, but its touch area is a full 56px square.
  */
-export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, children }: Props) {
+export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, children, secondsLeft = null }: Props) {
   const t = UI_TEXT[turn.lang];
   const streaming = turn.status === "answering";
+  const limitScope =
+    turn.status === "done" && (turn.answerKind === "daily_limit" || turn.answerKind === "minute_limit")
+      ? turn.answerKind === "daily_limit"
+        ? "daily"
+        : "minute"
+      : null;
   const byN = new Map(turn.sources.map((p) => [p.n, p]));
   const cited = turn.status === "done" ? citedNumbers(turn.answer).filter((n) => byN.has(n)) : [];
   const questionLang = detectLang(turn.question, turn.lang);
@@ -91,7 +104,11 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, chil
           </p>
         )}
 
-        {turn.answer !== "" && (
+        {limitScope && (
+          <LimitNotice scope={limitScope} message={turn.answer} lang={turn.lang} secondsLeft={secondsLeft} />
+        )}
+
+        {turn.answer !== "" && !limitScope && (
           <p className="text-xl leading-[1.7] [overflow-wrap:anywhere] sm:text-2xl sm:leading-[1.75]">
             <RichText
               text={turn.answer}
@@ -130,6 +147,10 @@ export function AnswerView({ turn, uiLang, onOpenSource, onRetry, onListen, chil
             </svg>
             {t.listen}
           </button>
+        )}
+
+        {turn.status === "done" && turn.embedSource === "keyword_only" && !limitScope && (
+          <p className="text-base text-stone-600">{t.limits.keywordNote}</p>
         )}
 
         {turn.status === "error" && (

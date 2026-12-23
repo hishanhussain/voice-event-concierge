@@ -284,8 +284,10 @@ describe("FallbackLlmProvider", () => {
 
     const events = await collect(llm.stream(request));
 
+    // A daily-limit message gets the groq_daily_limit prefix, so daily hits are easy to count.
+    const logged = status === 429 ? `groq_daily_limit: ${message}` : message;
     expect(events).toEqual([
-      { type: "fallback", from: "groq", provider: "anthropic", model: "claude-haiku-5-5", reason, message },
+      { type: "fallback", from: "groq", provider: "anthropic", model: "claude-haiku-5-5", reason, message: logged },
       { type: "text", text: "Lunch is in the Food Court [1]." },
       { type: "final", inputTokens: 650, outputTokens: 9 },
     ]);

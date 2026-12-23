@@ -63,6 +63,13 @@ export const envSchema = z
     // Test only: 1 keeps what was said and the answer in debug_log (lib/debugLog.ts).
     // Ignored on Vercel production. Set it on Preview only.
     DEBUG_LOG: z.preprocess(emptyToUndefined, z.enum(["0", "1"]).default("0")).transform((v) => v === "1"),
+    // Dev only: 1 makes every Groq call fail as if the day's 100 requests were used,
+    // to see the "daily limit" card. Does nothing unless NODE_ENV is development.
+    GROQ_FORCE_DAILY_LIMIT: z
+      .preprocess(emptyToUndefined, z.enum(["0", "1"]).default("0"))
+      .transform((v) => v === "1"),
+    // The demo video's URL, for the "daily limit" card's link. Empty hides the link.
+    NEXT_PUBLIC_DEMO_VIDEO_URL: z.preprocess(emptyToUndefined, z.url().optional()),
     EVAL_SECRET: z.preprocess(
       emptyToUndefined,
       z.string().min(32, "must be at least 32 characters").optional(),

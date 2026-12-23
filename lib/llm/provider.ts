@@ -2,6 +2,7 @@ import "server-only";
 import { getEnv, type Env } from "@/lib/env";
 import { AnthropicProvider } from "@/lib/llm/anthropic";
 import { GroqProvider } from "@/lib/llm/groq";
+import { lastGroqReading, recordGroqHeaders } from "@/lib/quota";
 import {
   toLlmError,
   type LlmError,
@@ -14,7 +15,13 @@ import {
 type ProviderEnv = Pick<
   Env,
   "LLM_PROVIDER" | "GROQ_API_KEY" | "GROQ_LLM_MODEL" | "ANTHROPIC_API_KEY" | "ANTHROPIC_MODEL"
->;
+> &
+  Partial<Pick<Env, "GROQ_FORCE_DAILY_LIMIT">>;
+
+/** GROQ_FORCE_DAILY_LIMIT works only under `npm run dev`: never in a build, a test or production. */
+export function forceDailyLimitActive(env: Partial<Pick<Env, "GROQ_FORCE_DAILY_LIMIT">>): boolean {
+  return env.GROQ_FORCE_DAILY_LIMIT === true && process.env.NODE_ENV === "development";
+}
 
 /** Only a limit or a billing refusal moves to the other provider; auth and other errors do not. */
 export function shouldFallBack(err: LlmError): boolean {
@@ -29,7 +36,9 @@ export function shouldFallBack(err: LlmError): boolean {
  * With no fallback (the other provider's key is not set), or when the fallback
  * fails too, the error is thrown and the route gives the "busy" answer.
  * An error after text has started is thrown as is: half an answer cannot be
- * finished by another model. Nothing is retried.
+ * finished by another model. This class retries nothing itself: GroqProvider
+ * already did its one wait-and-retry on a short per-minute 429 (never a loop,
+ * never on the daily limit), so a limit seen here is one to move past.
  */
 export class FallbackLlmProvider implements LlmProvider {
   readonly name: LlmProviderName;
@@ -89,8 +98,19 @@ export class FallbackLlmProvider implements LlmProvider {
 }
 
 function groq(env: ProviderEnv): GroqProvider {
-  return new GroqProvider({ apiKey: env.GROQ_API_KEY, model: env.GROQ_LLM_MODEL });
+  const model = env.GROQ_LLM_MODEL;
+  return new GroqProvider({
+    apiKey: env.GROQ_API_KEY,
+    model,
+    onHeaders: (headers) => recordGroqHeaders(model, headers),
+    forceDailyLimit: forceDailyLimitActive(env)
+      ? { resetSeconds: () => lastGroqReading(model)?.resetSeconds ?? FORCED_RESET_SECONDS }
+      : null,
+  });
 }
+
+/** The forced daily limit's "more answers in" time when no real reading exists yet: one refill step. */
+const FORCED_RESET_SECONDS = 14 * 60;
 
 /**
  * Picks the primary LLM by LLM_PROVIDER (default groq) and adds the other

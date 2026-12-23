@@ -46,6 +46,17 @@ export const UI_TEXT = {
     offline: "No network connection right now. I'll be ready again as soon as it's back. The Help Desk in the Entrance 1 lobby can help meanwhile.",
     tooLong: (max: number) => `Please keep your question under ${max} characters.`,
     you: "You asked",
+    limits: {
+      dailyTitle: "Daily free limit reached",
+      minuteTitle: "Per-minute free limit reached",
+      watchVideo: "Watch the 90-second demo video",
+      countdown: (s: number) => `You can ask again in ${s} s`,
+      keywordNote: "Answered with keyword search: the free plan allows 3 searches a minute.",
+      quotaLeft: (remaining: number, limit: number) => `Free demo: ${remaining} of ${limit} answers left today`,
+      quotaEmpty: (time: string) => `Daily free limit reached, more answers in ${time}`,
+      perMinute: (used: number, limit: number, unit: "requests" | "tokens") =>
+        unit === "tokens" ? `${used} of ${limit} AI tokens this minute` : `${used} of ${limit} questions this minute`,
+    },
     voice: {
       start: "Talk: hold the button, or tap it and speak",
       recording: "Listening… let go when you finish, or tap to cancel",
@@ -137,6 +148,17 @@ export const UI_TEXT = {
     offline: "لا يوجد اتصال بالشبكة الآن. سأكون جاهزًا فور عودته. يمكن لمكتب المساعدة في ردهة المدخل 1 مساعدتك في الأثناء.",
     tooLong: (max: number) => `يرجى ألا يزيد سؤالك عن ${max} حرف.`,
     you: "سألت",
+    limits: {
+      dailyTitle: "تم بلوغ الحد اليومي المجاني",
+      minuteTitle: "تم بلوغ حد الدقيقة المجاني",
+      watchVideo: "شاهد فيديو العرض (90 ثانية)",
+      countdown: (s: number) => `يمكنك السؤال مرة أخرى بعد ${s} ثانية`,
+      keywordNote: "تمت الإجابة بالبحث بالكلمات: تسمح الخطة المجانية بثلاث عمليات بحث في الدقيقة.",
+      quotaLeft: (remaining: number, limit: number) => `عرض مجاني: بقيت ${remaining} من ${limit} إجابة اليوم`,
+      quotaEmpty: (time: string) => `تم بلوغ الحد اليومي المجاني، ستتوفر إجابات أخرى بعد ${time}`,
+      perMinute: (used: number, limit: number, unit: "requests" | "tokens") =>
+        unit === "tokens" ? `${used} من ${limit} رمز ذكاء اصطناعي هذه الدقيقة` : `${used} من ${limit} أسئلة هذه الدقيقة`,
+    },
     voice: {
       start: "تحدّث: اضغط مع الاستمرار، أو اضغط مرة وتكلّم",
       recording: "أستمع… اترك الزر عند الانتهاء، أو اضغط للإلغاء",

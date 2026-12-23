@@ -28,10 +28,20 @@ export const sourcePassageSchema = z.object({
 });
 export type SourcePassage = z.infer<typeof sourcePassageSchema>;
 
-export const ANSWER_KINDS = ["llm", "llm_fallback", "help_desk", "busy"] as const;
+export const ANSWER_KINDS = ["llm", "llm_fallback", "help_desk", "busy", "daily_limit", "minute_limit"] as const;
 export type AnswerKind = (typeof ANSWER_KINDS)[number];
 
 const nullableNumber = z.number().nullable();
+
+/** With a daily_limit or minute_limit answer: which limit, so the screen can show and count it down. */
+export const limitNoticeSchema = z.object({
+  service: z.enum(["groq", "voyage", "kiosk"]),
+  scope: z.enum(["minute", "daily"]),
+  unit: z.enum(["requests", "tokens"]).nullable(),
+  limit: nullableNumber,
+  reset_seconds: nullableNumber,
+});
+export type LimitNoticeData = z.infer<typeof limitNoticeSchema>;
 
 const eventSchemas = {
   sources: z.object({ passages: z.array(sourcePassageSchema) }),
@@ -53,6 +63,9 @@ const eventSchemas = {
     provider: z.string().nullable(),
     model: z.string().nullable(),
     tool_calls: z.array(z.string()).default([]),
+    /** "keyword_only": answered with keyword search because the embedding service was at its limit. */
+    embed_source: z.enum(["voyage", "cloudflare", "cache", "keyword_only"]).nullable().optional(),
+    notice: limitNoticeSchema.nullable().optional(),
   }),
   error: z.object({ code: z.string(), message: z.string() }),
 };

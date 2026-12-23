@@ -6,6 +6,12 @@ import { getSupabase } from "@/lib/supabase";
 
 /** How many passages go to the LLM (CLAUDE.md). */
 export const PASSAGE_COUNT = 6;
+/**
+ * Search passages the model still gets in tool rounds after the first: the
+ * tool results carry the rest, and every round re-sends the whole prompt
+ * against Groq's free 8,000 tokens a minute.
+ */
+export const TOOL_ROUND_PASSAGES = 3;
 
 /**
  * The low-score guard: when no passage reaches this cosine similarity, the
@@ -44,8 +50,11 @@ export type Passage = {
   content: string;
   /** Reciprocal rank fusion score (k = 60). Orders the passages. */
   score: number;
-  /** Cosine similarity between the question and this passage. Feeds the guard. */
-  similarity: number;
+  /**
+   * Cosine similarity between the question and this passage. Feeds the guard.
+   * null in keyword-only mode (keywordSearch): there was no question vector.
+   */
+  similarity: number | null;
 };
 
 const rowSchema = z.object({
@@ -54,7 +63,7 @@ const rowSchema = z.object({
   source_ref: z.string(),
   content: z.string(),
   score: z.coerce.number(),
-  similarity: z.coerce.number(),
+  similarity: z.coerce.number().nullable(),
 });
 
 export class SearchError extends Error {
@@ -87,13 +96,34 @@ export async function searchPassages(
   queryText: string,
   options: { count?: number; client?: SupabaseClient; mode?: SearchMode } = {},
 ): Promise<Passage[]> {
-  const client = options.client ?? getSupabase();
+  return runSearch("hybrid_search", {
+    query_embedding: queryEmbedding,
+    query_text: options.mode === "vector" ? "" : queryText,
+    match_count: options.count ?? PASSAGE_COUNT,
+  }, options.client);
+}
+
+/**
+ * Keyword-only search, for when the embedding service is at its per-minute
+ * limit: the keyword_search SQL function (migration 0007) runs only the
+ * full-text half of hybrid_search. hybrid_search cannot take a null vector, so
+ * it is a separate function. Every passage's similarity is null.
+ */
+export async function keywordSearch(
+  queryText: string,
+  options: { count?: number; client?: SupabaseClient } = {},
+): Promise<Passage[]> {
+  return runSearch("keyword_search", { query_text: queryText, match_count: options.count ?? PASSAGE_COUNT }, options.client);
+}
+
+async function runSearch(
+  fn: "hybrid_search" | "keyword_search",
+  args: Record<string, unknown>,
+  givenClient?: SupabaseClient,
+): Promise<Passage[]> {
+  const client = givenClient ?? getSupabase();
   const call = async () => {
-    const result = await client.rpc("hybrid_search", {
-      query_embedding: queryEmbedding,
-      query_text: options.mode === "vector" ? "" : queryText,
-      match_count: options.count ?? PASSAGE_COUNT,
-    });
+    const result = await client.rpc(fn, args);
     // supabase-js does not throw when fetch fails: it returns an error whose
     // message is "TypeError: fetch failed" (details hold the cause). Throw it
     // so a network blip gets one retry; a real SQL error does not.
@@ -112,11 +142,11 @@ export async function searchPassages(
   }
   if (error) {
     const detail = error.details ? ` (${error.details.split("\n")[0].slice(0, 200)})` : "";
-    throw new SearchError(`hybrid_search failed: ${error.message}${detail}`, { cause: error });
+    throw new SearchError(`${fn} failed: ${error.message}${detail}`, { cause: error });
   }
   const rows = z.array(rowSchema).safeParse(data ?? []);
   if (!rows.success) {
-    throw new SearchError(`hybrid_search returned unexpected rows: ${rows.error.message}`);
+    throw new SearchError(`${fn} returned unexpected rows: ${rows.error.message}`);
   }
   return rows.data.map((row, i) => ({
     n: i + 1,
@@ -131,8 +161,9 @@ export async function searchPassages(
 
 /** The best similarity among the passages, or null when there are none. */
 export function topSimilarity(passages: Passage[]): number | null {
-  if (passages.length === 0) return null;
-  return Math.max(...passages.map((p) => p.similarity));
+  const known = passages.map((p) => p.similarity).filter((s): s is number => s !== null);
+  if (known.length === 0) return null;
+  return Math.max(...known);
 }
 
 /** True when the LLM should be skipped for the fixed Help Desk answer. */

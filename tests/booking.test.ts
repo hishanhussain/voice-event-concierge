@@ -260,11 +260,16 @@ describe("propose_booking", () => {
     expect(mocks.db.rpcCalls).toEqual([]);
     // The model is told nothing is booked, and gets the session as a source to cite.
     expect(result.note).toMatch(/Nothing is booked yet/);
-    expect(result.note).toMatch(/Never say the seat is booked/);
-    // 13:30-15:00, already in the spoken form, so the model does not convert it.
-    expect(result.note).toContain('"01:30 PM to 03:00 PM" in English');
-    expect(result.note).toContain('"01:30 م إلى 03:00 م" in Arabic');
     expect(result.sources[0]).toMatchObject({ file: "agenda.csv", ref: "D2-08" });
+    // The card keeps the full session text; the model gets only the six proposal fields.
+    expect(result.sources[0]?.content).toContain("Booking: registration required, 30 seats.");
+    const forModel = result.sources[0]?.modelContent ?? "";
+    expect(forModel).toMatch(/^proposal_id: [0-9a-f-]+ \| session_id: D2-08 \| title: Workshop: Prompt and eval clinic \| /);
+    expect(forModel).toContain("room: Workshop Room");
+    expect(forModel).toMatch(/expires_at: \S+$/);
+    // 13:30, also in the spoken forms, so the model does not convert it.
+    expect(forModel).toContain('start_time: 13:30 (say "01:30 PM" or "01:30 م")');
+    expect(forModel).not.toMatch(/Speaker|description/i);
   });
 
   it("accepts loose session ids like d2-8", async () => {
@@ -277,7 +282,7 @@ describe("propose_booking", () => {
     const result = await propose("D1-07"); // lunch: seat_limit null
 
     expect(result.booking).toMatchObject({ kind: "unavailable", info: { session_id: "D1-07", reason: "not_needed" } });
-    expect(result.note).toMatch(/does not take bookings/);
+    expect(result.note).toMatch(/takes no bookings/);
     expect(mocks.db.writes).toEqual([]);
   });
 
@@ -287,7 +292,7 @@ describe("propose_booking", () => {
     const result = await propose("D1-09");
 
     expect(result.booking).toMatchObject({ kind: "unavailable", info: { session_id: "D1-09", reason: "full" } });
-    expect(result.note).toMatch(/is full: all 30 seats are booked/);
+    expect(result.note).toMatch(/D1-09 is full/);
     expect(mocks.db.writes).toEqual([]);
   });
 
@@ -537,8 +542,10 @@ describe("booking in /api/chat", () => {
     expect(mocks.db.tables.bookings).toHaveLength(0);
     expect(mocks.db.rpcCalls).not.toContain("confirm_booking");
     expect(mocks.db.writes.map((w) => w.table).sort()).toEqual(["booking_proposals", "request_log"]);
-    // The system prompt tells the model it cannot book.
-    expect(llm.calls[0]?.system).toMatch(/You cannot make, confirm or cancel a booking/);
+    // The system prompt tells the model it cannot book, and what to say after the card.
+    expect(llm.calls[0]?.system).toMatch(/propose_booking does not book/);
+    expect(llm.calls[0]?.system).toMatch(/Never say a seat is booked or reserved/);
+    expect(llm.calls[0]?.system).toMatch(/never invent a booking code/);
   });
 
   it("sends booking_unavailable for a full workshop", async () => {
