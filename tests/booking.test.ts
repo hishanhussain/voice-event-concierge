@@ -260,15 +260,18 @@ describe("propose_booking", () => {
     expect(mocks.db.rpcCalls).toEqual([]);
     // The model is told nothing is booked, and gets the session as a source to cite.
     expect(result.note).toMatch(/Nothing is booked yet/);
+    // Said next to the reply, as on main: with only the system prompt rule, a test answer said "reserved".
+    expect(result.note).toMatch(/never say the seat is booked, reserved or confirmed/);
     expect(result.sources[0]).toMatchObject({ file: "agenda.csv", ref: "D2-08" });
-    // The card keeps the full session text; the model gets only the six proposal fields.
+    // The card keeps the full session text; the model gets only the proposal fields.
     expect(result.sources[0]?.content).toContain("Booking: registration required, 30 seats.");
     const forModel = result.sources[0]?.modelContent ?? "";
     expect(forModel).toMatch(/^proposal_id: [0-9a-f-]+ \| session_id: D2-08 \| title: Workshop: Prompt and eval clinic \| /);
     expect(forModel).toContain("room: Workshop Room");
     expect(forModel).toMatch(/expires_at: \S+$/);
-    // 13:30, also in the spoken forms, so the model does not convert it.
-    expect(forModel).toContain('start_time: 13:30 (say "01:30 PM" or "01:30 م")');
+    // The whole range, ready to say: with only the start time the model made up
+    // "03:30 PM to 05:00 PM" for this 13:30-15:00 workshop.
+    expect(forModel).toContain('time: 13:30-15:00, say exactly "01:30 PM to 03:00 PM" or "01:30 م إلى 03:00 م"');
     expect(forModel).not.toMatch(/Speaker|description/i);
   });
 

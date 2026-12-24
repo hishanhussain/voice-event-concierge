@@ -85,18 +85,21 @@ function ttlSeconds(createdAt: string, expiresAt: string): number {
 
 /**
  * What the model gets back for a proposal: the proposal id, session_id, title,
- * start_time, room and expires_at, and nothing else. The start time also comes
- * in both spoken forms: left to itself the model sometimes turned 13:30 into
- * "03:30 PM". What to say next is in the system prompt.
+ * start and end time, room and expires_at, and nothing else. The time comes as
+ * a ready-made spoken range in both languages: left to itself the model turned
+ * 13:30 into "03:30 PM", and with only the start time it made up an end time
+ * (checked by hand on 24 Dec 2026). What to say next is in the system prompt.
  */
 export function compactProposal(
   proposalId: string,
-  s: Pick<BookingSession, "session_id" | "title" | "start_time" | "room">,
+  s: Pick<BookingSession, "session_id" | "title" | "start_time" | "end_time" | "room">,
   expiresAt: string,
 ): string {
+  const range = (lang: "en" | "ar", word: string) =>
+    `${spokenTime(s.start_time, lang)} ${word} ${spokenTime(s.end_time, lang)}`;
   return (
     `proposal_id: ${proposalId} | session_id: ${s.session_id} | title: ${s.title} | ` +
-    `start_time: ${s.start_time} (say "${spokenTime(s.start_time, "en")}" or "${spokenTime(s.start_time, "ar")}") | ` +
+    `time: ${s.start_time}-${s.end_time}, say exactly "${range("en", "to")}" or "${range("ar", "إلى")}" | ` +
     `room: ${s.room} | expires_at: ${expiresAt}`
   );
 }
@@ -137,7 +140,7 @@ export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
     const proposal = await insertProposal(id, ctx);
     return {
       sources: [{ ...full, modelContent: compactProposal(proposal.id, info, proposal.expires_at) }],
-      note: "Booking card shown. Nothing is booked yet.",
+      note: "Booking card shown. Nothing is booked yet: never say the seat is booked, reserved or confirmed. Ask the visitor to tap Confirm or say yes within 2 minutes.",
       booking: {
         kind: "proposal",
         proposal: {

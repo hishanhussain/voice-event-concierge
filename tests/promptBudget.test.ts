@@ -63,12 +63,12 @@ describe("prompt size against Groq's free per-minute tokens", () => {
           sourceRef: "D2-08",
           content: compactProposal(
             "6f1c2a9e-3b7d-4c55-9a0e-2d4b8f7e1a3c",
-            { session_id: "D2-08", title: "Workshop: Prompt and eval clinic", start_time: "13:30", room: "Workshop Room" },
+            { session_id: "D2-08", title: "Workshop: Prompt and eval clinic", start_time: "13:30", end_time: "15:00", room: "Workshop Room" },
             "2026-12-23T10:02:00.000Z",
           ),
         },
       ],
-      note: "Booking card shown. Nothing is booked yet.",
+      note: "Booking card shown. Nothing is booked yet: never say the seat is booked, reserved or confirmed. Ask the visitor to tap Confirm or say yes within 2 minutes.",
     });
     const round2 = tokens(user2) + tokens(call) + tokens(result);
     expect(round1 + round2).toBeLessThan(3_500);
