@@ -73,15 +73,15 @@ export function minuteLimitAnswer(
 }
 
 /**
- * How times are written. The passages use 24-hour times (15:30); answers use
+ * How times are written. The passages use 24-hour times (13:30); answers use
  * 12-hour HH:MM with AM/PM, never words. Arabic uses ص (AM) and م (PM), which
  * an Arabic voice reads naturally. Converting a time from a passage is not
  * guessing; the "never guess a time" rule still applies. Both languages are
  * in the one system prompt, so it is the same on every request.
  */
 const TIME_RULE =
-  'Times: digits, 12-hour, two-digit hours, never words or 24-hour times. English: 15:30 is "03:30 PM", ' +
-  'a range is "01:30 PM to 03:00 PM". Arabic: 15:30 is "03:30 م", 09:00 is "09:00 ص", a range is ' +
+  'Times: digits, 12-hour, two-digit hours, never words or 24-hour times. English: 13:30 is "01:30 PM", ' +
+  'a range is "01:30 PM to 03:00 PM". Arabic: 13:30 is "01:30 م", 09:00 is "09:00 ص", a range is ' +
   '"01:30 م إلى 03:00 م".';
 
 /** "13:30" -> "01:30 PM" (en) or "01:30 م" (ar), the form TIME_RULE asks for. */

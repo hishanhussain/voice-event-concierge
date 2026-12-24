@@ -8,8 +8,12 @@ import type { RateLimitInfo } from "@/lib/limits";
 
 export type LlmProviderName = "groq" | "anthropic";
 
-/** Spoken answers are short; CLAUDE.md caps every answer at 400 output tokens. */
-export const MAX_OUTPUT_TOKENS = 400;
+/**
+ * Spoken answers are short; CLAUDE.md caps every answer at 250 output tokens.
+ * Measured answers use 50-110; the cap counts against Groq's free 8,000 tokens
+ * a minute, so a lower one leaves room for more answers (24 Dec 2026).
+ */
+export const MAX_OUTPUT_TOKENS = 250;
 
 /** A plain turn, as the kiosk sends history. */
 export type ChatTurn = { role: "user" | "assistant"; content: string };

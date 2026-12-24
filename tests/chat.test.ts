@@ -430,8 +430,8 @@ describe("POST /api/chat", () => {
   });
 
   it.each([
-    ["Where is lunch on day 1?", "en", '"03:30 PM"'],
-    ["أين الغداء في اليوم الأول؟", "ar", '"03:30 م"'],
+    ["Where is lunch on day 1?", "en", '13:30 is "01:30 PM"'],
+    ["أين الغداء في اليوم الأول؟", "ar", '13:30 is "01:30 م"'],
   ] as const)("tells the model to write times as 12-hour HH:MM, never in words (%s)", async (question, _lang, example) => {
     await ask({ question });
     const system = (mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system ?? "";
