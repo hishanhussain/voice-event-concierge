@@ -136,7 +136,7 @@ Read CLAUDE.md and PLAN.md. We are on M3 Ingestion. Build the Python ingest in i
 - `lib/llm/groq.ts`: streaming call with `groq-sdk` and `GROQ_LLM_MODEL`, `max_tokens` 400. This is the live provider.
 - `lib/llm/anthropic.ts`: streaming call to `claude-haiku-5-5`, `max_tokens` 400, same interface. Not called live; mocked tests only.
 - `lib/llm/provider.ts`: picks by `LLM_PROVIDER` (`groq` | `anthropic`), default `groq`. If `anthropic` is picked with no `ANTHROPIC_API_KEY`, fail with a clear message.
-- On a Groq 429 (about 30 requests a minute, 1,000 a day), return a clear error event and log it. No retry loop.
+- On a Groq 429 (8,000 tokens a minute and 100 a day; wait and retry once on a short per-minute 429, never on the daily limit), otherwise return a clear error event and log it.
 - `app/api/chat/route.ts`: validate body `{ question, lang?, history? }` (history max 6 turns), embed, search, call the LLM, stream back a simple event stream: `sources` event first (the 6 passages with file and ref), then `text` deltas, then `done` with timings (`embed_ms`, `search_ms`, `llm_first_token_ms`, `total_ms`), token counts, provider and model.
 - Write one row to `request_log` per request.
 - `tests/chat.test.ts` and `tests/provider.test.ts` with the LLM, embeddings and DB mocked.
@@ -159,7 +159,7 @@ Read CLAUDE.md and PLAN.md. We are on M4 Hybrid search and first answer, with on
 
 3. Make LLM_PROVIDER default to groq in lib/env.ts and .env.example. If LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY is missing, fail with a clear message.
 
-4. Groq free limits are about 30 requests a minute and 1,000 a day. On a 429, return a clear error event to the client and log it. Do not retry in a loop.
+4. Groq free limits are 8,000 tokens a minute and 100 a day; wait and retry once on a short per-minute 429, never on the daily limit. Otherwise, on a 429, return a clear error event to the client and log it.
 
 5. Use embedQuery with input_type "query" through the same EMBEDDINGS_PROVIDER and VOYAGE_BASE_URL as the ingest. lib/search.ts calls hybrid_search and returns the top 6 numbered passages.
 

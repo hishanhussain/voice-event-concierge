@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { z } from "zod";
 import { AnswerView, type Turn } from "@/components/AnswerView";
 import { AttractScreen } from "@/components/AttractScreen";
 import { BookingCard } from "@/components/BookingCard";
@@ -9,6 +10,7 @@ import { enterFullscreen, FullscreenButton } from "@/components/FullscreenButton
 import { HandoffQR } from "@/components/HandoffQR";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { MicButton, type VoiceTranscript } from "@/components/MicButton";
+import { QuotaLine } from "@/components/QuotaLine";
 import { SourceCard } from "@/components/SourceCard";
 import { SuggestedQuestions } from "@/components/SuggestedQuestions";
 import {
@@ -23,6 +25,7 @@ import { HANDOFF_LANG_PARAM, HANDOFF_QUESTION_PARAM, type Handoff } from "@/lib/
 import { createIdleTimer, watchActivity, type IdleTimer } from "@/lib/idle";
 import { getOnline, getServerOnline, subscribeOnline } from "@/lib/online";
 import { detectLang, dirFor, type Lang } from "@/lib/lang";
+import { minuteLimitAnswer } from "@/lib/llm/prompts";
 import { readChatStream } from "@/lib/stream";
 import { UI_TEXT } from "@/lib/ui-text";
 import { matchConfirmIntent } from "@/lib/voice/confirmIntent";
@@ -35,6 +38,12 @@ const MAX_HISTORY_TURNS = 3; // 3 questions + 3 answers = the route's 6-message 
 const MAX_HISTORY_CHARS = 2_000;
 /** How long a spoken question stays in the input box before it is sent. */
 const TRANSCRIPT_SHOW_MS = 700;
+
+/** /api/chat's 429 body when our own per-IP limit is reached. */
+const ownLimitSchema = z.object({
+  limit: z.number().nullable().optional(),
+  retry_after_s: z.number().nullable().optional(),
+});
 
 /** `?tts=browser` or `?tts=orpheus` in the URL overrides TTS_PROVIDER, for testing. */
 function ttsOverride(): TtsMode | null {
@@ -152,6 +161,14 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   /** What the kiosk is saying right now, shown as a caption. */
   const [caption, setCaption] = useState<{ text: string; lang: Lang } | null>(null);
+  /**
+   * A free per-minute limit was reached: the mic and Ask button wait
+   * `seconds`, and the turn's notice card counts down, then goes away.
+   */
+  const [pause, setPause] = useState<{ turnId: number; seconds: number } | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  /** Bumped after each answer, so the quota line reads /api/quota again. */
+  const [quotaKey, setQuotaKey] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
@@ -225,6 +242,30 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
     turnsRef.current = turns;
   }, [turns]);
 
+  // The per-minute countdown: once it reaches 0 the card goes and the mic comes back.
+  useEffect(() => {
+    if (!pause) return;
+    const until = Date.now() + pause.seconds * 1000;
+    const timer = setInterval(() => {
+      const left = Math.ceil((until - Date.now()) / 1000);
+      if (left > 0) {
+        setSecondsLeft(left);
+        return;
+      }
+      setSecondsLeft(null);
+      setPause(null);
+      setTurns((prev) => prev.filter((turn) => turn.id !== pause.turnId));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [pause]);
+
+  /** Starts the per-minute pause for a turn. */
+  function pauseFor(turnId: number, seconds: number) {
+    const s = Math.max(1, Math.ceil(seconds));
+    setSecondsLeft(s);
+    setPause({ turnId, seconds: s });
+  }
+
   // ?kiosk=1: no browser-like bits (app/globals.css), no long-press menu, and
   // full screen again on any tap (the Fullscreen API needs a tap to enter).
   useEffect(() => {
@@ -276,6 +317,8 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
     clearTimeout(sendTimer.current);
     const question = raw.trim();
     if (question === "" || question.length > MAX_QUESTION_CHARS) return;
+    // A per-minute free limit is counting down: asking now would only hit it again.
+    if (pause) return;
 
     // A new question interrupts one still streaming: keep what it said so far.
     abortRef.current?.abort();
@@ -331,7 +374,24 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
         signal: controller.signal,
       });
       if (res.status === 429) {
-        fail(text.rateLimited);
+        // Our own per-IP limit: shown as the per-minute notice when the wait is known.
+        const limited = ownLimitSchema.safeParse(await res.json().catch(() => null));
+        const wait = limited.success ? limited.data.retry_after_s : null;
+        if (!limited.success || wait == null) {
+          fail(text.rateLimited);
+          return;
+        }
+        const notice = {
+          service: "kiosk",
+          scope: "minute",
+          unit: "requests",
+          limit: limited.data.limit ?? null,
+          reset_seconds: wait,
+        } as const;
+        const answer = minuteLimitAnswer(lang, notice);
+        update(id, (turn) => ({ ...turn, status: "done", answer, answerKind: "minute_limit", notice }));
+        speak(splitSentences(answer));
+        pauseFor(id, wait);
         return;
       }
       if (!res.ok || !res.body) {
@@ -361,7 +421,15 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
             finished = true;
             timer.setRequestId(event.data.request_id);
             speak(splitter.flush());
-            update(id, (turn) => ({ ...turn, status: "done", answerKind: event.data.answer_kind }));
+            update(id, (turn) => ({
+              ...turn,
+              status: "done",
+              answerKind: event.data.answer_kind,
+              notice: event.data.notice ?? undefined,
+              embedSource: event.data.embed_source ?? null,
+            }));
+            if (event.data.answer_kind === "minute_limit") pauseFor(id, event.data.notice?.reset_seconds ?? 60);
+            setQuotaKey((k) => k + 1);
             break;
           case "error":
             finished = true;
@@ -486,6 +554,8 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
     setTurns([]);
     setDraft("");
     setOpenSource(null);
+    setPause(null);
+    setSecondsLeft(null);
   }
 
   /** The next visitor starts from nothing: no chat, no booking cards, no voice, English. */
@@ -539,6 +609,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
 
   const micProps = {
     lang: uiLang,
+    disabled: pause !== null,
     onTranscript,
     onInterim: setDraft,
     onStart: () => {
@@ -630,6 +701,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
                   onOpenSource={(n) => setOpenSource({ turnId: turn.id, n })}
                   onRetry={() => retry(turn)}
                   onListen={() => listen(turn)}
+                  secondsLeft={pause?.turnId === turn.id ? secondsLeft : null}
                 >
                   {turn.booking && (
                     <BookingCard
@@ -700,7 +772,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
           />
           <button
             type="submit"
-            disabled={draft.trim() === "" || tooLong}
+            disabled={draft.trim() === "" || tooLong || pause !== null}
             className="min-h-14 shrink-0 rounded-full bg-teal-800 px-5 text-lg font-semibold text-white transition-colors hover:bg-teal-900 active:bg-teal-950 sm:px-8 sm:text-xl disabled:bg-stone-300 disabled:text-stone-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {t.send}
@@ -714,6 +786,7 @@ export function Kiosk({ ttsMode = "browser", kiosk = false, handoff = null }: Ki
             {t.tooLong(MAX_QUESTION_CHARS)}
           </p>
         )}
+        <QuotaLine lang={uiLang} refreshKey={quotaKey} />
       </form>
 
       <dialog

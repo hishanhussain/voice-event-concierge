@@ -4,7 +4,9 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "groq-sdk/resources/chat/completions";
+import { classifyGroqRateLimit, MAX_RETRY_WAIT_SECONDS, RETRY_MARGIN_MS } from "@/lib/limits";
 import {
+  LlmError,
   MAX_OUTPUT_TOKENS,
   parseToolArguments,
   toLlmError,
@@ -61,69 +63,204 @@ export function toGroqMessages(system: string, messages: LlmMessage[]): ChatComp
   return out;
 }
 
+type HeadersLike = { get(name: string): string | null };
+
+/** The headers of a failed Groq call (APIError.headers), when there are any. */
+function errorHeaders(err: unknown): HeadersLike | undefined {
+  if (typeof err !== "object" || err === null || !("headers" in err)) return undefined;
+  const h = (err as { headers: unknown }).headers;
+  return typeof h === "object" && h !== null && typeof (h as HeadersLike).get === "function"
+    ? (h as HeadersLike)
+    : undefined;
+}
+
+/** Prefix of every daily-limit error, so daily hits are easy to count in request_log.error. */
+export const GROQ_DAILY_LIMIT_PREFIX = "groq_daily_limit";
+
 /**
- * The live LLM: Groq's free `openai/gpt-oss-120b` (about 30 req/min, 1,000 req/day).
- * `maxRetries: 0` because the SDK would otherwise retry a 429 twice on its own;
- * a limit is reported to the caller instead (no retry loops, see CLAUDE.md).
+ * A Groq error as an LlmError. A 429 also gets what it says about its limit
+ * (lib/limits.ts); a daily one gets the groq_daily_limit prefix.
+ */
+export function toGroqError(err: unknown): LlmError {
+  const base = toLlmError("groq", err);
+  if (base.kind !== "rate_limit" || base.rateLimit) return base;
+  const rateLimit = classifyGroqRateLimit(base.message, errorHeaders(err));
+  const message =
+    rateLimit.scope === "daily" && !base.message.startsWith(GROQ_DAILY_LIMIT_PREFIX)
+      ? `${GROQ_DAILY_LIMIT_PREFIX}: ${base.message}`
+      : base.message;
+  return new LlmError("groq", "rate_limit", message, { status: base.status, cause: err, rateLimit });
+}
+
+/** Waits `ms`, or rejects at once when the visitor goes away. */
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export type GroqProviderOptions = {
+  apiKey: string;
+  model: string;
+  client?: GroqChatClient;
+  /** Called with the response headers of every call, a 429 included (lib/quota.ts saves them). */
+  onHeaders?: (headers: HeadersLike) => void;
+  /**
+   * Dev only (GROQ_FORCE_DAILY_LIMIT=1 with `npm run dev`): every call fails as
+   * if the day's requests were used up, without calling Groq. createLlmProvider
+   * never sets it in production.
+   */
+  forceDailyLimit?: { resetSeconds: () => number | null } | null;
+  /** For tests: how to wait before the one retry. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+};
+
+/**
+ * The live LLM: Groq's free `openai/gpt-oss-120b` (8,000 tokens a minute and
+ * 100 requests a day, measured; see CLAUDE.md). `maxRetries: 0` because the
+ * SDK would otherwise retry a 429 twice on its own. Instead this class does one
+ * wait-and-retry on a short per-minute 429 (wait of MAX_RETRY_WAIT_SECONDS or
+ * less, before any text has streamed), never a loop and never on the daily
+ * limit; any other limit is thrown for FallbackLlmProvider and the route.
  */
 export class GroqProvider implements LlmProvider {
   readonly name = "groq" as const;
   readonly model: string;
   private readonly client: GroqChatClient;
+  private readonly onHeaders: ((headers: HeadersLike) => void) | undefined;
+  private readonly forceDailyLimit: GroqProviderOptions["forceDailyLimit"];
+  private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
 
-  constructor(options: { apiKey: string; model: string; client?: GroqChatClient }) {
+  constructor(options: GroqProviderOptions) {
     this.model = options.model;
     this.client = options.client ?? new Groq({ apiKey: options.apiKey, maxRetries: 0 });
+    this.onHeaders = options.onHeaders;
+    this.forceDailyLimit = options.forceDailyLimit ?? null;
+    this.sleep = options.sleep ?? abortableSleep;
+  }
+
+  private headersSeen(headers: HeadersLike | null | undefined) {
+    if (!headers || !this.onHeaders) return;
+    try {
+      this.onHeaders(headers);
+    } catch (err) {
+      console.error("groq: reading rate-limit headers failed:", err);
+    }
+  }
+
+  /** Opens the stream; a dropped connection is retried once (it never reached Groq). */
+  private async open(request: LlmRequest) {
+    const hasTools = request.tools !== undefined && request.tools.length > 0;
+    return retryOnNetworkError(
+      async () => {
+        const call = this.client.chat.completions.create(
+          {
+            model: this.model,
+            messages: toGroqMessages(request.system, request.messages),
+            ...(hasTools && request.tools
+              ? { tools: toGroqTools(request.tools), tool_choice: request.toolChoice ?? "auto" }
+              : {}),
+            stream: true,
+            // max_tokens is deprecated in groq-sdk in favour of this; same cap.
+            // gpt-oss reasoning tokens count against it, so reasoning is kept low.
+            max_completion_tokens: MAX_OUTPUT_TOKENS,
+            reasoning_effort: "low",
+            include_reasoning: false,
+            temperature: 0.2,
+          },
+          { signal: request.signal },
+        );
+        // The real SDK returns an APIPromise with the raw response; test fakes return a plain promise.
+        if (typeof call.withResponse === "function") {
+          const { data, response } = await call.withResponse();
+          this.headersSeen(response.headers);
+          return data;
+        }
+        return await call;
+      },
+      { signal: request.signal, isRetryable: isGroqConnectionError },
+    );
   }
 
   async *stream(request: LlmRequest): AsyncGenerator<LlmEvent> {
+    if (this.forceDailyLimit) {
+      const reset = this.forceDailyLimit.resetSeconds();
+      throw new LlmError(
+        "groq",
+        "rate_limit",
+        `${GROQ_DAILY_LIMIT_PREFIX}: forced by GROQ_FORCE_DAILY_LIMIT=1 (dev only, Groq was not called)`,
+        { status: 429, rateLimit: { scope: "daily", unit: "requests", limit: null, waitSeconds: reset } },
+      );
+    }
+
     let inputTokens: number | null = null;
     let outputTokens: number | null = null;
+    let cachedInputTokens: number | null | undefined;
     // Tool call deltas arrive by index: id and name first, arguments possibly in pieces.
     const pending = new Map<number, { id: string; name: string; args: string }>();
-    const hasTools = request.tools !== undefined && request.tools.length > 0;
-    try {
-      // Retried only while opening the stream: nothing has reached the visitor yet.
-      const stream = await retryOnNetworkError(
-        () =>
-          this.client.chat.completions.create(
-            {
-              model: this.model,
-              messages: toGroqMessages(request.system, request.messages),
-              ...(hasTools && request.tools
-                ? { tools: toGroqTools(request.tools), tool_choice: request.toolChoice ?? "auto" }
-                : {}),
-              stream: true,
-              // max_tokens is deprecated in groq-sdk in favour of this; same cap.
-              // gpt-oss reasoning tokens count against it, so reasoning is kept low.
-              max_completion_tokens: MAX_OUTPUT_TOKENS,
-              reasoning_effort: "low",
-              include_reasoning: false,
-              temperature: 0.2,
-            },
-            { signal: request.signal },
-          ),
-        { signal: request.signal, isRetryable: isGroqConnectionError },
-      );
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta;
-        const text = delta?.content;
-        if (text) yield { type: "text", text };
-        for (const tc of delta?.tool_calls ?? []) {
-          const entry = pending.get(tc.index) ?? { id: "", name: "", args: "" };
-          if (tc.id) entry.id = tc.id;
-          if (tc.function?.name) entry.name += tc.function.name;
-          if (tc.function?.arguments) entry.args += tc.function.arguments;
-          pending.set(tc.index, entry);
+    let started = false; // text or a tool call has come back: never retried after this
+    let retried = false;
+
+    for (;;) {
+      try {
+        const stream = await this.open(request);
+        for await (const chunk of stream) {
+          const delta = chunk.choices[0]?.delta;
+          const text = delta?.content;
+          if (text) {
+            started = true;
+            yield { type: "text", text };
+          }
+          for (const tc of delta?.tool_calls ?? []) {
+            started = true;
+            const entry = pending.get(tc.index) ?? { id: "", name: "", args: "" };
+            if (tc.id) entry.id = tc.id;
+            if (tc.function?.name) entry.name += tc.function.name;
+            if (tc.function?.arguments) entry.args += tc.function.arguments;
+            pending.set(tc.index, entry);
+          }
+          const usage = chunk.x_groq?.usage;
+          if (usage) {
+            inputTokens = usage.prompt_tokens;
+            outputTokens = usage.completion_tokens;
+            const cached = usage.prompt_tokens_details?.cached_tokens;
+            if (typeof cached === "number") cachedInputTokens = cached;
+          }
         }
-        const usage = chunk.x_groq?.usage;
-        if (usage) {
-          inputTokens = usage.prompt_tokens;
-          outputTokens = usage.completion_tokens;
-        }
+        break;
+      } catch (err) {
+        this.headersSeen(errorHeaders(err));
+        const error = toGroqError(err);
+        const info = error.rateLimit;
+        const wait = info?.waitSeconds ?? null;
+        const canRetry =
+          !started &&
+          !retried &&
+          !request.signal?.aborted &&
+          error.kind === "rate_limit" &&
+          info?.scope !== "daily" &&
+          wait !== null &&
+          wait <= MAX_RETRY_WAIT_SECONDS;
+        if (!canRetry) throw error;
+        retried = true;
+        const waitMs = Math.ceil(wait * 1000) + RETRY_MARGIN_MS;
+        console.warn(`groq: per-minute 429, waiting ${waitMs} ms and retrying once: ${error.message.slice(0, 200)}`);
+        yield { type: "retry", waitMs, reason: error.message.slice(0, 200) };
+        await this.sleep(waitMs, request.signal);
+        pending.clear();
       }
-    } catch (err) {
-      throw toLlmError("groq", err);
     }
     if (pending.size > 0) {
       const calls: ToolCall[] = [...pending.entries()]
@@ -135,6 +272,11 @@ export class GroqProvider implements LlmProvider {
         }));
       yield { type: "tool_calls", calls };
     }
-    yield { type: "final", inputTokens, outputTokens };
+    yield {
+      type: "final",
+      inputTokens,
+      outputTokens,
+      ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    };
   }
 }

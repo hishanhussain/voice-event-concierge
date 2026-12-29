@@ -457,10 +457,10 @@ describe("spokenTime", () => {
 
 describe("tool rules in the system prompt", () => {
   it("says to call a tool for exhibitor lists, since passages hold only a few rows", () => {
-    const prompt = buildSystemPrompt("en", loadBookableSessions());
-    expect(prompt).toMatch(/lists of\n\s+exhibitors by hall, category or name/);
-    expect(prompt).toMatch(/list made from them alone is incomplete/);
-    expect(prompt).toContain('call find_exhibitor with hall "Hall A"');
+    const prompt = buildSystemPrompt(loadBookableSessions());
+    expect(prompt).toMatch(/find_exhibitor for exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/a list made from\n\s+them alone is incomplete/);
+    expect(prompt).toContain('hall "Hall A"');
   });
 });
 
@@ -469,15 +469,15 @@ describe("bookable sessions in the system prompt", () => {
     expect(loadBookableSessions().map((s) => s.session_id)).toEqual(["D1-09", "D2-08"]);
   });
 
-  it("lists every bookable session with day and time, and says to ask when several fit", () => {
-    const en = buildSystemPrompt("en", loadBookableSessions());
-    expect(en).toContain(
+  it("lists every bookable session with day and time in both spoken forms, and says to ask when several fit", () => {
+    const prompt = buildSystemPrompt(loadBookableSessions());
+    expect(prompt).toContain(
       "D1-09: Workshop: Build a chatbot with retrieval in 90 minutes, Wednesday 2027-03-17, 01:30 PM to 03:00 PM",
     );
-    expect(en).toContain("D2-08: Workshop: Prompt and eval clinic, Thursday 2027-03-18, 01:30 PM to 03:00 PM");
-    const prompt = buildSystemPrompt("ar", loadBookableSessions());
-    expect(prompt).toContain("D2-08: Workshop: Prompt and eval clinic, Thursday 2027-03-18, 01:30 م إلى 03:00 م");
+    expect(prompt).toContain(
+      "D2-08: Workshop: Prompt and eval clinic, Thursday 2027-03-18, 01:30 PM to 03:00 PM (Arabic: 01:30 م إلى 03:00 م)",
+    );
     expect(prompt).toMatch(/fits every workshop, so ask which one/);
-    expect(prompt).toMatch(/never\n\s+answers it/);
+    expect(prompt).toMatch(/the Help Desk sentence never answers it/);
   });
 });

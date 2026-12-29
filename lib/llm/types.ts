@@ -1,3 +1,5 @@
+import type { RateLimitInfo } from "@/lib/limits";
+
 /**
  * The one stream format every LLM provider is turned into, so the chat route
  * never sees provider-specific events: zero or more `text` deltas, then at most
@@ -6,8 +8,12 @@
 
 export type LlmProviderName = "groq" | "anthropic";
 
-/** Spoken answers are short; CLAUDE.md caps every answer at 400 output tokens. */
-export const MAX_OUTPUT_TOKENS = 400;
+/**
+ * Spoken answers are short; CLAUDE.md caps every answer at 250 output tokens.
+ * Measured answers use 50-110; the cap counts against Groq's free 8,000 tokens
+ * a minute, so a lower one leaves room for more answers (24 Dec 2026).
+ */
+export const MAX_OUTPUT_TOKENS = 250;
 
 /** A plain turn, as the kiosk sends history. */
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -48,7 +54,14 @@ export type LlmFinalEvent = {
   /** null when the provider did not report a count. */
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Of inputTokens, how many Groq served from its prompt cache; absent when not reported. */
+  cachedInputTokens?: number | null;
 };
+/**
+ * A short per-minute 429 before any text: the provider waits `waitMs` and
+ * tries the same call once more (lib/llm/groq.ts). Never sent twice per call.
+ */
+export type LlmRetryEvent = { type: "retry"; waitMs: number; reason: string };
 /**
  * The primary provider hit a quota or billing error before any text, and the
  * rest of the stream comes from `provider` instead (see lib/llm/provider.ts).
@@ -63,7 +76,7 @@ export type LlmFallbackEvent = {
 };
 /** The model asked for these tools; sent once, just before `final`. */
 export type LlmToolCallsEvent = { type: "tool_calls"; calls: ToolCall[] };
-export type LlmEvent = LlmTextEvent | LlmFinalEvent | LlmFallbackEvent | LlmToolCallsEvent;
+export type LlmEvent = LlmTextEvent | LlmFinalEvent | LlmFallbackEvent | LlmToolCallsEvent | LlmRetryEvent;
 
 export interface LlmProvider {
   readonly name: LlmProviderName;
@@ -72,7 +85,8 @@ export interface LlmProvider {
 }
 
 /**
- * - rate_limit: 429, a per-minute or per-day limit. Never retried in a loop.
+ * - rate_limit: 429, a per-minute or per-day limit. A short per-minute one is
+ *   waited out and retried once (Groq only); never a loop, never the daily one.
  * - billing: the provider wants payment or credit. Stop and tell the developer.
  * - auth: bad or missing key.
  * - other: anything else (network, 5xx, bad request).
@@ -83,18 +97,21 @@ export class LlmError extends Error {
   readonly kind: LlmErrorKind;
   readonly provider: LlmProviderName;
   readonly status: number | undefined;
+  /** For a rate_limit: which limit it was and how long to wait, as far as the 429 says. */
+  readonly rateLimit: RateLimitInfo | undefined;
 
   constructor(
     provider: LlmProviderName,
     kind: LlmErrorKind,
     message: string,
-    options?: { status?: number; cause?: unknown },
+    options?: { status?: number; cause?: unknown; rateLimit?: RateLimitInfo },
   ) {
     super(message, { cause: options?.cause });
     this.name = "LlmError";
     this.provider = provider;
     this.kind = kind;
     this.status = options?.status;
+    this.rateLimit = options?.rateLimit;
   }
 }
 

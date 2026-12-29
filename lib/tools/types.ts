@@ -8,7 +8,17 @@ import type { BookingProposal, BookingUnavailable } from "@/lib/booking";
  * and `ref` follow ingest/chunkers.py, so a tool result about D1-11 and a search
  * passage about D1-11 share one number.
  */
-export type ToolSource = { file: string; ref: string; content: string };
+export type ToolSource = {
+  file: string;
+  ref: string;
+  /** The full text, for the source card on screen. */
+  content: string;
+  /**
+   * A shorter text for the model, when the tool trims what goes back to it
+   * (fewer tokens against Groq's free per-minute limit). The card keeps `content`.
+   */
+  modelContent?: string;
+};
 
 export type ToolResult = {
   sources: ToolSource[];

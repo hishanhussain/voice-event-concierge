@@ -83,7 +83,8 @@ describe("POST /api/chat rate limit", () => {
     }
     const res = await chat(request("203.0.113.7"));
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "too many requests, please wait a moment", code: "rate_limited" });
+    // limit and retry_after_s let the kiosk show the per-minute notice; null when they cannot be read.
+    expect(await res.json()).toMatchObject({ error: "too many requests, please wait a moment", code: "rate_limited" });
     expect((await chat(request("203.0.113.9"))).status).toBe(400);
   });
 

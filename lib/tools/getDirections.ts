@@ -157,10 +157,8 @@ export function clearVenueCache(): void {
 export const getDirections: ToolDefinition<typeof getDirectionsSchema> = {
   name: "get_directions",
   description:
-    "Get directions to a place at the venue: a room or stage, a hall, an entrance, the Help Desk, " +
-    "prayer rooms, first aid, the P1 car park, the metro, taxis, or an exhibitor's booth. Returns " +
-    "the venue-guide sections that say where it is and how to move between halls, as numbered " +
-    "passages to cite.",
+    "Directions to a place at the venue (room, stage, hall, entrance, Help Desk, prayer rooms, " +
+    "first aid, P1 car park, metro, taxis, a booth). Returns venue-guide sections as numbered passages to cite.",
   schema: getDirectionsSchema,
   async run(input, ctx) {
     if (!cached || Date.now() - cached.at > CACHE_MS) {

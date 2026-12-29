@@ -2,25 +2,32 @@ import "server-only";
 import { z } from "zod";
 import { embedQuery } from "@/lib/embed/provider";
 import { EmbedError } from "@/lib/embed/types";
+import { createAnswerCleaner } from "@/lib/answerText";
 import { detectLang, stripArabicDiacritics, type Lang } from "@/lib/lang";
 import {
   BUSY_ANSWER,
   buildSystemPrompt,
   buildUserMessage,
+  dailyLimitAnswer,
   formatToolResult,
   HELP_DESK_ANSWER,
+  minuteLimitAnswer,
 } from "@/lib/llm/prompts";
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
+import type { LimitNotice } from "@/lib/limits";
 import { writeDebugLog } from "@/lib/debugLog";
 import { getEnv } from "@/lib/env";
 import { checkRateLimit } from "@/lib/ratelimit";
+import { lastGroqReading, ownLimitResetSeconds, settleQuotaWrites } from "@/lib/quota";
 import { EVAL_SECRET_HEADER, evalSearchMode } from "@/lib/evalMode";
 import { writeRequestLog, type AnswerKind, type RequestLogRow } from "@/lib/log";
 import {
   isBelowGuard,
+  keywordSearch,
   searchPassages,
   searchQuery,
+  TOOL_ROUND_PASSAGES,
   topSimilarity,
   type Passage,
   type SearchMode,
@@ -62,10 +69,28 @@ import type { ToolSource } from "@/lib/tools/types";
  *   llm_fallback  the primary hit a quota or billing error; the other provider answered
  *   help_desk     no passage reached MIN_TOP_SIMILARITY: the LLM was skipped and the
  *                 fixed Help Desk answer was sent (sources is then empty)
- *   busy          a free limit was hit and nothing could take over: the fixed "busy"
- *                 answer was sent (an embedding limit gives no sources event)
+ *   busy          a billing error, or a limit the 429 did not name, and nothing could
+ *                 take over: the fixed "busy" answer was sent
+ *   daily_limit   Groq's free daily requests are used up and no fallback answered:
+ *                 the fixed "paused, not broken" answer, with when it refills
+ *   minute_limit  a free per-minute limit stopped the answer after Groq's one
+ *                 retry: the fixed answer says how long to wait
  * Fixed answers come as one text event in the question's language, so the
- * kiosk speaks them like any other answer.
+ * kiosk speaks them like any other answer. daily_limit and minute_limit also
+ * put `notice` { service, scope, unit, limit, reset_seconds } in `done`, so
+ * the screen shows a notice card and counts down.
+ *
+ * Free limits (CLAUDE.md):
+ * - Groq: GroqProvider waits out a short per-minute 429 and retries once;
+ *   llm_retries counts those. The system prompt and tools are the same on
+ *   every request, so Groq caches them (cached_input_tokens). After the
+ *   first tool round only passages [1] to [3] go back to the model, and the
+ *   screen's sources are cut to match before tool results are numbered.
+ * - Voyage: the query vector may come from query_embedding_cache. On a
+ *   Voyage 429 the route answers from keyword_search instead of "busy"
+ *   (embed_source "keyword_only", top_similarity null); with no keyword hit
+ *   it gives the Help Desk answer. Billing errors still stop.
+ * `done` carries embed_source, so the screen can say when keyword search answered.
  *
  * request_id names this request's request_log row; the kiosk sends it back to
  * /api/log with first_audio_ms once the answer starts to sound. The row is
@@ -76,8 +101,9 @@ import type { ToolSource } from "@/lib/tools/types";
  * EVAL_SECRET header (lib/evalMode.ts); visitors always get hybrid.
  *
  * Rate limit (CLAUDE.md): RATE_LIMIT_PER_MIN requests a minute per IP, checked
- * first, before the body is read. Over it: JSON { error, code: "rate_limited" }
- * with status 429, and the kiosk asks the visitor to wait a moment.
+ * first, before the body is read. Over it: JSON { error, code: "rate_limited",
+ * limit, retry_after_s } with status 429, and the kiosk shows the per-minute
+ * notice with a countdown (retry_after_s is null when it cannot be read).
  *
  * A bad body gets a JSON { error } with status 400 before any stream starts.
  * One request_log row is written per request, success or failure.
@@ -178,7 +204,21 @@ export async function POST(request: Request): Promise<Response> {
   const started = performance.now();
 
   if (!(await checkRateLimit("chat", request))) {
-    return Response.json({ error: "too many requests, please wait a moment", code: "rate_limited" }, { status: 429 });
+    let limit: number | null = null;
+    try {
+      limit = getEnv().RATE_LIMIT_PER_MIN;
+    } catch {
+      limit = null;
+    }
+    return Response.json(
+      {
+        error: "too many requests, please wait a moment",
+        code: "rate_limited",
+        limit,
+        retry_after_s: await ownLimitResetSeconds("chat", request),
+      },
+      { status: 429 },
+    );
   }
 
   const raw = await request.text();
@@ -223,6 +263,9 @@ export async function POST(request: Request): Promise<Response> {
     error: null,
     answer_kind: null,
     top_similarity: null,
+    llm_retries: 0,
+    cached_input_tokens: null,
+    embed_source: null,
   };
   const signal = request.signal;
 
@@ -249,7 +292,7 @@ export async function POST(request: Request): Promise<Response> {
         }
       };
       let stage: "embed" | "search" | "llm" | "tools" = "embed";
-      const done = (answerKind: AnswerKind) => {
+      const done = (answerKind: AnswerKind, notice: LimitNotice | null = null) => {
         log.answer_kind = answerKind;
         log.total_ms = Math.round(performance.now() - started);
         send("done", {
@@ -267,15 +310,45 @@ export async function POST(request: Request): Promise<Response> {
           model: log.model,
           tool_calls: log.tool_calls,
           search,
+          embed_source: log.embed_source ?? null,
+          notice,
         });
       };
       const fail = (code: ChatErrorCode, err: unknown) => {
         const detail = err instanceof Error ? err.message : String(err);
-        const entry = `${signal.aborted ? "client_aborted" : code}: ${detail}`;
+        const limit = err instanceof LlmError && err.kind === "rate_limit" ? err.rateLimit : undefined;
+        // A daily-limit message already starts with groq_daily_limit, so daily hits are easy to count.
+        const entry = signal.aborted
+          ? `client_aborted: ${detail}`
+          : limit?.scope === "daily"
+            ? detail
+            : `${code}: ${detail}`;
         // Keep the fallback note, if any, so the row shows both failures.
         log.error = (log.error ? `${log.error}; then ${entry}` : entry).slice(0, 500);
         console.error(`/api/chat ${stage} ${code}:`, detail);
-        if (code === "rate_limited" || code === "billing") {
+        if (code === "rate_limited" && limit?.scope === "daily" && err instanceof LlmError) {
+          // Visitors (often recruiters) must not mistake the free plan's daily limit for a bug.
+          const reset = limit.waitSeconds ?? lastGroqReading(llm.model)?.resetSeconds ?? null;
+          const notice: LimitNotice = {
+            service: "groq",
+            scope: "daily",
+            unit: limit.unit,
+            limit: limit.limit,
+            reset_seconds: reset === null ? null : Math.ceil(reset),
+          };
+          send("text", { text: dailyLimitAnswer(lang, notice.reset_seconds) });
+          done("daily_limit", notice);
+        } else if (code === "rate_limited" && limit?.scope === "minute" && err instanceof LlmError) {
+          const notice: LimitNotice = {
+            service: "groq",
+            scope: "minute",
+            unit: limit.unit,
+            limit: limit.limit,
+            reset_seconds: Math.max(1, Math.ceil(limit.waitSeconds ?? 60)),
+          };
+          send("text", { text: minuteLimitAnswer(lang, notice) });
+          done("minute_limit", notice);
+        } else if (code === "rate_limited" || code === "billing") {
           send("text", { text: BUSY_ANSWER[lang] });
           done("busy");
         } else {
@@ -287,16 +360,33 @@ export async function POST(request: Request): Promise<Response> {
       try {
         // Diacritics are dropped for search only; the model still sees the question as asked.
         const searchText = stripArabicDiacritics(searchQuery(question, history));
-        const embedded = await embedQuery(searchText, { signal });
-        log.embed_ms = embedded.ms;
+        const embedStarted = performance.now();
+        let embedding: number[] | null = null;
+        try {
+          const embedded = await embedQuery(searchText, { signal });
+          embedding = embedded.embedding;
+          log.embed_ms = embedded.ms;
+          log.embed_source = embedded.source ?? embedded.provider;
+        } catch (err) {
+          // Voyage's 3 requests a minute: answer from keyword search instead of "busy".
+          // Not for an eval vector-only run, whose numbers must come from vectors.
+          if (!(err instanceof EmbedError && err.kind === "rate_limit") || search === "vector" || signal.aborted) throw err;
+          log.embed_ms = Math.round(performance.now() - embedStarted);
+          log.embed_source = "keyword_only";
+          console.warn("/api/chat embedding at its per-minute limit; answering with keyword search:", err.message.slice(0, 200));
+        }
 
         stage = "search";
         const searchStarted = performance.now();
-        const passages: Passage[] = await searchPassages(embedded.embedding, searchText, { mode: search });
+        const passages: Passage[] =
+          embedding === null
+            ? await keywordSearch(searchText)
+            : await searchPassages(embedding, searchText, { mode: search });
         log.search_ms = Math.round(performance.now() - searchStarted);
         log.top_similarity = topSimilarity(passages);
 
-        if (isBelowGuard(passages)) {
+        // Keyword-only mode has no similarity to guard on: no keyword hit means the Help Desk answer.
+        if (embedding === null ? passages.length === 0 : isBelowGuard(passages)) {
           // Nothing in the data is close to the question: no LLM call, no sources.
           log.provider = null;
           log.model = null;
@@ -316,24 +406,44 @@ export async function POST(request: Request): Promise<Response> {
         }));
         send("sources", { passages: sources });
 
-        /** Numbers tool items after the existing sources; an item already listed keeps its number. */
+        /**
+         * Numbers tool items after the existing sources; an item already listed keeps its number.
+         * The screen gets the full text; the model gets the tool's shorter text when it has one.
+         */
         const addSources = (items: ToolSource[]) =>
           items.map((item) => {
+            const forModel = item.modelContent ?? item.content;
             const existing = sources.find((x) => x.file === item.file && x.ref === item.ref);
-            if (existing) return { n: existing.n, sourceFile: item.file, sourceRef: item.ref, content: item.content };
-            const entry: SourceEntry = { n: sources.length + 1, ...item, score: null, similarity: null };
+            if (existing) return { n: existing.n, sourceFile: item.file, sourceRef: item.ref, content: forModel };
+            const entry: SourceEntry = {
+              n: sources.length + 1,
+              file: item.file,
+              ref: item.ref,
+              content: item.content,
+              score: null,
+              similarity: null,
+            };
             sources.push(entry);
-            return { n: entry.n, sourceFile: item.file, sourceRef: item.ref, content: item.content };
+            return { n: entry.n, sourceFile: item.file, sourceRef: item.ref, content: forModel };
           });
 
         stage = "llm";
         const llmStarted = performance.now();
         let answerKind: AnswerKind = "llm";
-        const system = buildSystemPrompt(lang, loadBookableSessions());
-        const messages: LlmMessage[] = [...history, { role: "user", content: buildUserMessage(question, passages) }];
+        // Same text on every request (no language, date or passages in it), so Groq caches it.
+        const system = buildSystemPrompt(loadBookableSessions());
+        const messages: LlmMessage[] = [...history, { role: "user", content: buildUserMessage(question, passages, lang) }];
+        const userTurn = messages.length - 1;
         const toolCtx = { supabase: getSupabase, signal };
         const toolCalls = log.tool_calls ?? [];
         let answered = "";
+        // Plain text for the screen, the log and the history: no markdown, and "【1】" becomes "[1]".
+        const cleaner = createAnswerCleaner();
+        const sendText = (text: string) => {
+          if (text === "") return "";
+          send("text", { text });
+          return text;
+        };
         let forceFinal = false;
         let bookingShown = false;
 
@@ -369,8 +479,7 @@ export async function POST(request: Request): Promise<Response> {
             })) {
               if (event.type === "text") {
                 log.first_token_ms ??= Math.round(performance.now() - llmStarted);
-                roundText += event.text;
-                send("text", { text: event.text });
+                roundText += sendText(cleaner.push(event.text));
               } else if (event.type === "tool_calls") {
                 calls = event.calls;
               } else if (event.type === "fallback") {
@@ -378,9 +487,14 @@ export async function POST(request: Request): Promise<Response> {
                 log.provider = event.provider;
                 log.model = event.model;
                 log.error = `fallback: ${event.from} ${event.reason}: ${event.message}`.slice(0, 500);
+              } else if (event.type === "retry") {
+                log.llm_retries = (log.llm_retries ?? 0) + 1;
               } else {
                 log.input_tokens = addTokens(log.input_tokens, event.inputTokens);
                 log.output_tokens = addTokens(log.output_tokens, event.outputTokens);
+                if (event.cachedInputTokens !== undefined) {
+                  log.cached_input_tokens = addTokens(log.cached_input_tokens ?? null, event.cachedInputTokens);
+                }
               }
             }
           } catch (err) {
@@ -392,10 +506,22 @@ export async function POST(request: Request): Promise<Response> {
             }
             throw err;
           }
+          roundText += sendText(cleaner.flush());
           answered += roundText;
           if (final || calls.length === 0) break;
 
           stage = "tools";
+          // Rounds after the first get only passages [1] to [3] (fewer tokens against
+          // Groq's per-minute limit). The screen's list is cut to match before the tool
+          // results are numbered, so tool items follow [3] and every [n] the model can
+          // cite is the card with that number. Kept whole if text already cited them.
+          let sourcesChanged = false;
+          if (round === 0 && answered === "" && sources.length > TOOL_ROUND_PASSAGES) {
+            const kept = passages.slice(0, TOOL_ROUND_PASSAGES);
+            messages[userTurn] = { role: "user", content: buildUserMessage(question, kept, lang) };
+            sources.splice(TOOL_ROUND_PASSAGES);
+            sourcesChanged = true;
+          }
           messages.push({ role: "assistant", content: roundText, toolCalls: calls });
           const before = sources.length;
           for (const [i, call] of calls.entries()) {
@@ -406,7 +532,7 @@ export async function POST(request: Request): Promise<Response> {
               : formatToolResult(outcome);
             messages.push({ role: "tool", toolCallId: call.id, name: call.name, content });
           }
-          if (sources.length > before) send("sources", { passages: sources });
+          if (sourcesChanged || sources.length > before) send("sources", { passages: sources });
           stage = "llm";
         }
 
@@ -418,6 +544,7 @@ export async function POST(request: Request): Promise<Response> {
         fail(errorCode(err, stage), err);
       } finally {
         await Promise.all([
+          settleQuotaWrites(),
           writeRequestLog(log),
           writeDebugLog({
             kind: "chat",

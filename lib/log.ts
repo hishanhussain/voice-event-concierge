@@ -4,11 +4,16 @@ import type { Lang } from "@/lib/lang";
 import { getSupabase } from "@/lib/supabase";
 
 /**
- * What produced the answer (migration 0004):
+ * What produced the answer (migrations 0004 and 0007):
  * llm (primary model), llm_fallback (the other provider, after a quota or billing
- * error), help_desk (low-score guard, no LLM call), busy (every usable service at its limit).
+ * error), help_desk (low-score guard, no LLM call), busy (a limit or billing
+ * error nothing could take over), daily_limit (Groq's free daily requests used
+ * up), minute_limit (a free per-minute limit stopped the answer).
  */
-export type AnswerKind = "llm" | "llm_fallback" | "help_desk" | "busy";
+export type AnswerKind = "llm" | "llm_fallback" | "help_desk" | "busy" | "daily_limit" | "minute_limit";
+
+/** Where the question's vector came from (migration 0007). */
+export type EmbedSource = "voyage" | "cloudflare" | "cache" | "keyword_only";
 
 /** One request_log row. No audio, no transcript text, no IP (CLAUDE.md). */
 export type RequestLogRow = {
@@ -29,6 +34,11 @@ export type RequestLogRow = {
   answer_kind?: AnswerKind | null;
   /** Best question-to-passage cosine similarity; what the low-score guard compared. */
   top_similarity?: number | null;
+  /** Waits-and-retries after a short Groq per-minute 429, over every LLM call of the request. */
+  llm_retries?: number;
+  /** Of input_tokens, how many came from Groq's prompt cache; null when not reported. */
+  cached_input_tokens?: number | null;
+  embed_source?: EmbedSource | null;
   /** A short error code and message; never the visitor's question. */
   error: string | null;
 };

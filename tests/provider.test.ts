@@ -69,7 +69,7 @@ describe("GroqProvider", () => {
       stream: true,
       max_completion_tokens: MAX_OUTPUT_TOKENS,
     });
-    expect(MAX_OUTPUT_TOKENS).toBe(400);
+    expect(MAX_OUTPUT_TOKENS).toBe(250);
     expect(params.messages).toEqual([
       { role: "system", content: "You are a concierge." },
       { role: "user", content: "Where is lunch?" },
@@ -151,7 +151,7 @@ describe("AnthropicProvider (mocked only, never called live)", () => {
     const [params] = create.mock.calls[0] as [Record<string, unknown>];
     expect(params).toMatchObject({
       model: "claude-haiku-5-5",
-      max_tokens: 400,
+      max_tokens: 250,
       system: "You are a concierge.",
       stream: true,
     });
@@ -284,8 +284,10 @@ describe("FallbackLlmProvider", () => {
 
     const events = await collect(llm.stream(request));
 
+    // A daily-limit message gets the groq_daily_limit prefix, so daily hits are easy to count.
+    const logged = status === 429 ? `groq_daily_limit: ${message}` : message;
     expect(events).toEqual([
-      { type: "fallback", from: "groq", provider: "anthropic", model: "claude-haiku-5-5", reason, message },
+      { type: "fallback", from: "groq", provider: "anthropic", model: "claude-haiku-5-5", reason, message: logged },
       { type: "text", text: "Lunch is in the Food Court [1]." },
       { type: "final", inputTokens: 650, outputTokens: 9 },
     ]);

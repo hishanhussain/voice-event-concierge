@@ -53,6 +53,8 @@ type Props = {
   onActiveChange?: (active: boolean) => void;
   /** "lg" on the attract screen. */
   size?: "md" | "lg";
+  /** True while a free per-minute limit counts down: the button cannot start listening. */
+  disabled?: boolean;
 };
 
 /** `?stt=browser` in the URL skips Groq, to test the fallback without touching keys. */
@@ -70,7 +72,16 @@ function browserForced(): boolean {
  * button switches to the browser's own recognition for a while and asks the
  * visitor to say the question again.
  */
-export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus, onActiveChange, size = "md" }: Props) {
+export function MicButton({
+  lang,
+  onTranscript,
+  onInterim,
+  onStart,
+  onStatus,
+  onActiveChange,
+  size = "md",
+  disabled = false,
+}: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [mode, setMode] = useState<Mode>("hold");
 
@@ -277,6 +288,8 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus, on
       type="button"
       aria-label={label}
       aria-pressed={active}
+      // Only an idle button is disabled, so a recording that already started can still finish or cancel.
+      disabled={disabled && !active}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -303,7 +316,7 @@ export function MicButton({ lang, onTranscript, onInterim, onStart, onStatus, on
           ? "bg-rose-700"
           : phase === "transcribing"
             ? "bg-stone-500"
-            : "bg-teal-800 hover:bg-teal-900 active:bg-teal-950"
+            : "bg-teal-800 hover:bg-teal-900 active:bg-teal-950 disabled:bg-stone-300 disabled:text-stone-500"
       }`}
     >
       {/* Level ring: scaled by setLevel from the recorder, no React render per frame. */}

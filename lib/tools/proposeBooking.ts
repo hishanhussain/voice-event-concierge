@@ -84,23 +84,31 @@ function ttlSeconds(createdAt: string, expiresAt: string): number {
 }
 
 /**
- * The session's time already in the spoken form, for both languages: left to
- * itself the model sometimes turned 13:30 into "03:30 PM".
+ * What the model gets back for a proposal: the proposal id, session_id, title,
+ * start and end time, room and expires_at, and nothing else. The time comes as
+ * a ready-made spoken range in both languages: left to itself the model turned
+ * 13:30 into "03:30 PM", and with only the start time it made up an end time
+ * (checked by hand on 24 Dec 2026). What to say next is in the system prompt.
  */
-export function spokenRange(s: Pick<BookingSession, "start_time" | "end_time">): string {
+export function compactProposal(
+  proposalId: string,
+  s: Pick<BookingSession, "session_id" | "title" | "start_time" | "end_time" | "room">,
+  expiresAt: string,
+): string {
+  const range = (lang: "en" | "ar", word: string) =>
+    `${spokenTime(s.start_time, lang)} ${word} ${spokenTime(s.end_time, lang)}`;
   return (
-    `Say its time exactly as "${spokenTime(s.start_time, "en")} to ${spokenTime(s.end_time, "en")}" in English ` +
-    `or "${spokenTime(s.start_time, "ar")} إلى ${spokenTime(s.end_time, "ar")}" in Arabic.`
+    `proposal_id: ${proposalId} | session_id: ${s.session_id} | title: ${s.title} | ` +
+    `time: ${s.start_time}-${s.end_time}, say exactly "${range("en", "to")}" or "${range("ar", "إلى")}" | ` +
+    `room: ${s.room} | expires_at: ${expiresAt}`
   );
 }
 
 export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
   name: "propose_booking",
   description:
-    "Put a booking card for one session on the kiosk screen, when the visitor clearly asks to book, " +
-    "reserve or register for a session. It does NOT book anything: the visitor must still tap Confirm " +
-    "or say yes on the card. Only workshops take bookings; the result says if the session is full or " +
-    "needs no booking. Find the session id first (from the passages or find_sessions).",
+    "Show a booking card for one session; it does NOT book (the visitor taps Confirm or says yes). " +
+    "Only workshops take bookings; the result says if a session is full or needs no booking.",
   schema: proposeBookingSchema,
   async run(input, ctx): Promise<ToolResult> {
     const id = input.session_id;
@@ -108,15 +116,13 @@ export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
     if (!session) {
       return { sources: [], note: `There is no session ${id}. Use find_sessions to get the right session id.` };
     }
-    const source = sessionSource(session, loadSpeakers());
+    const full = sessionSource(session, loadSpeakers());
     const info = toBookingSession(session);
 
     if (session.seat_limit === null) {
       return {
-        sources: [source],
-        note:
-          `Session ${id} does not take bookings, so there is no seat to reserve. No booking card was shown. ` +
-          "Tell the visitor that, in their language, without guessing who may attend.",
+        sources: [{ ...full, modelContent: `session_id: ${id} | title: ${info.title} | takes no bookings` }],
+        note: `${id} takes no bookings: no card was shown. Say so, without guessing who may attend.`,
         booking: { kind: "unavailable", info: { ...info, reason: "not_needed" } },
       };
     }
@@ -125,22 +131,16 @@ export const proposeBooking: ToolDefinition<typeof proposeBookingSchema> = {
     const seatsLeft = Math.max(0, session.seat_limit - taken);
     if (seatsLeft === 0) {
       return {
-        sources: [source],
-        note:
-          `Session ${id} is full: all ${session.seat_limit} seats are booked. No booking card was shown. ` +
-          "Tell the visitor it is full, in their language.",
+        sources: [{ ...full, modelContent: `session_id: ${id} | title: ${info.title} | full` }],
+        note: `${id} is full: no card was shown. Say it is full.`,
         booking: { kind: "unavailable", info: { ...info, reason: "full" } },
       };
     }
 
     const proposal = await insertProposal(id, ctx);
     return {
-      sources: [source],
-      note:
-        `A booking card for ${id} is now on the screen with Confirm and Cancel buttons (${seatsLeft} of ` +
-        `${session.seat_limit} seats left). Nothing is booked yet. ${spokenRange(info)} ` +
-        "In one or two short sentences, in the visitor's language, name the session and its time and ask " +
-        "them to tap Confirm or say yes within 2 minutes. Never say the seat is booked.",
+      sources: [{ ...full, modelContent: compactProposal(proposal.id, info, proposal.expires_at) }],
+      note: "Booking card shown. Nothing is booked yet: never say the seat is booked, reserved or confirmed. Ask the visitor to tap Confirm or say yes within 2 minutes.",
       booking: {
         kind: "proposal",
         proposal: {

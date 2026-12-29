@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedError } from "@/lib/embed/types";
 import { BUSY_ANSWER, HELP_DESK_ANSWER } from "@/lib/llm/prompts";
+import { GroqProvider, type GroqChatClient } from "@/lib/llm/groq";
 import { LlmError, type LlmEvent, type LlmProvider, type LlmRequest } from "@/lib/llm/types";
+import { citedNumbers } from "@/lib/stream";
 import { MIN_TOP_SIMILARITY } from "@/lib/search";
 import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS } from "@/lib/tools";
 
@@ -147,7 +149,9 @@ describe("POST /api/chat", () => {
     expect(user?.content).toContain("[1] (agenda.csv, D1-07)\n12:30 Lunch, Food Court, Hall B");
     expect(user?.content).toContain("[2] (faqs.md, FAQ 3)");
     expect(user?.content).toContain("Question: Where is lunch on day 1?");
-    expect(llm.calls[0]?.system).toMatch(/Answer in English/);
+    // The language goes in the user turn, so the system prompt is the same on every request.
+    expect(user?.content).toMatch(/^Answer in English\./);
+    expect(llm.calls[0]?.system).not.toMatch(/Answer in English/);
   });
 
   it("writes one request_log row with timings, tokens, provider and model, and no question text", async () => {
@@ -206,7 +210,7 @@ describe("POST /api/chat", () => {
     await ask({ question: "أين غرفة الصلاة؟" });
 
     const llm = mocks.llm as ReturnType<typeof fakeLlm>;
-    expect(llm.calls[0]?.system).toMatch(/Answer in Arabic/);
+    expect(llm.calls[0]?.messages.at(-1)?.content).toMatch(/^Answer in Arabic\./);
     expect(loggedRow().lang).toBe("ar");
   });
 
@@ -257,17 +261,61 @@ describe("POST /api/chat", () => {
     vi.restoreAllMocks();
   });
 
-  it("answers 'busy' on an embedding rate limit, before any sources", async () => {
+  it("on a Voyage 429, answers from keyword_search instead of 'busy' (embed_source keyword_only)", async () => {
     mocks.embedQuery.mockRejectedValue(new EmbedError("voyage", "rate_limit", "voyage: HTTP 429", 429));
+    const keywordRows = ROWS.map((r) => ({ ...r, similarity: null }));
+    mocks.rpc.mockImplementation(async (fn: string) =>
+      fn === "keyword_search" ? { data: keywordRows, error: null } : { data: true, error: null },
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const events = await ask({ question: "Where is lunch on day 1?" });
+
+    expect(mocks.rpc).toHaveBeenCalledWith("keyword_search", { query_text: "Where is lunch on day 1?", match_count: 6 });
+    expect(mocks.rpc).not.toHaveBeenCalledWith("hybrid_search", expect.anything());
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "text", "done"]);
+    const answer = events.filter((e) => e.event === "text").map((e) => e.data.text).join("");
+    expect(answer).not.toBe(BUSY_ANSWER.en);
+    // The screen shows "Answered with keyword search" from this.
+    expect(events.at(-1)?.data).toMatchObject({ answer_kind: "llm", embed_source: "keyword_only", top_similarity: null });
+    expect(loggedRow()).toMatchObject({ answer_kind: "llm", embed_source: "keyword_only", top_similarity: null, error: null });
+    vi.restoreAllMocks();
+  });
+
+  it("keyword-only mode with no keyword hit gives the Help Desk answer", async () => {
+    mocks.embedQuery.mockRejectedValue(new EmbedError("voyage", "rate_limit", "voyage: HTTP 429", 429));
+    mocks.rpc.mockImplementation(async (fn: string) =>
+      fn === "keyword_search" ? { data: [], error: null } : { data: true, error: null },
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const events = await ask({ question: "Who won the football match last night?" });
+
+    expect(events.map((e) => e.event)).toEqual(["sources", "text", "done"]);
+    expect(events[1]?.data.text).toBe(HELP_DESK_ANSWER.en);
+    expect((mocks.llm as ReturnType<typeof fakeLlm>).calls).toHaveLength(0);
+    expect(loggedRow()).toMatchObject({ answer_kind: "help_desk", embed_source: "keyword_only" });
+    vi.restoreAllMocks();
+  });
+
+  it("a Voyage billing error still stops with 'busy' and is logged (no-spend rule)", async () => {
+    mocks.embedQuery.mockRejectedValue(new EmbedError("voyage", "billing", "voyage: HTTP 402: payment required", 402));
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const events = await ask({ question: "Where is lunch on day 1?" });
 
+    expect(mocks.rpc).not.toHaveBeenCalledWith("keyword_search", expect.anything());
     expect(events.map((e) => e.event)).toEqual(["text", "done"]);
     expect(events[0]?.data.text).toBe(BUSY_ANSWER.en);
-    expect(loggedRow()).toMatchObject({ answer_kind: "busy" });
-    expect(loggedRow().error).toMatch(/^rate_limited: voyage: HTTP 429/);
+    expect(loggedRow().error).toMatch(/^billing: voyage: HTTP 402/);
     vi.restoreAllMocks();
+  });
+
+  it("logs embed_source cache when the vector came from query_embedding_cache", async () => {
+    mocks.embedQuery.mockResolvedValue({ embedding: [0.1, 0.2], provider: "voyage", model: "voyage-4", ms: 9, source: "cache" });
+    const events = await ask({ question: "Where is lunch on day 1?" });
+    expect(events.at(-1)?.data).toMatchObject({ embed_source: "cache" });
+    expect(loggedRow()).toMatchObject({ embed_source: "cache" });
   });
 
   it("logs the provider that actually answered after a fallback", async () => {
@@ -382,19 +430,19 @@ describe("POST /api/chat", () => {
   });
 
   it.each([
-    ["Where is lunch on day 1?", "en", '"03:30 PM"'],
-    ["أين الغداء في اليوم الأول؟", "ar", '"03:30 م"'],
+    ["Where is lunch on day 1?", "en", '13:30 is "01:30 PM"'],
+    ["أين الغداء في اليوم الأول؟", "ar", '13:30 is "01:30 م"'],
   ] as const)("tells the model to write times as 12-hour HH:MM, never in words (%s)", async (question, _lang, example) => {
     await ask({ question });
     const system = (mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system ?? "";
     expect(system).toContain(example);
-    expect(system).toMatch(/Never write a time\s+in words/);
+    expect(system).toMatch(/never words or 24-hour times/);
     expect(system).not.toMatch(/Spell times/);
   });
 
   it("follows the question's language, not the UI toggle", async () => {
     await ask({ question: "Where is lunch on day 1?", lang: "ar" });
-    expect((mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.system).toMatch(/Answer in English/);
+    expect((mocks.llm as ReturnType<typeof fakeLlm>).calls[0]?.messages.at(-1)?.content).toMatch(/^Answer in English\./);
     expect(loggedRow().lang).toBe("en");
   });
 
@@ -578,5 +626,175 @@ describe("POST /api/chat tool loop", () => {
     expect(events.filter((e) => e.event === "text").map((e) => e.data.text)).toEqual([BUSY_ANSWER.en]);
     expect(loggedRow()).toMatchObject({ answer_kind: "busy", tool_calls: ["find_exhibitor"] });
     vi.restoreAllMocks();
+  });
+});
+
+describe("POST /api/chat inside the free limits", () => {
+  async function* chunks(items: unknown[]) {
+    for (const item of items) yield item;
+  }
+  /** A 429 as groq-sdk throws it: status, message and the response headers. */
+  function groq429(message: string, headers: Record<string, string>): Error {
+    return Object.assign(new Error(message), { status: 429, headers: new Headers(headers) });
+  }
+  /** The real GroqProvider over a fake client: each call plays the next script entry. */
+  function groqWith(script: (Error | unknown[])[]) {
+    const create = vi.fn(async () => {
+      const next = script[Math.min(create.mock.calls.length - 1, script.length - 1)];
+      if (next instanceof Error) throw next;
+      return chunks(next ?? []);
+    });
+    const sleep = vi.fn(async () => {});
+    const provider = new GroqProvider({
+      apiKey: "gsk_test",
+      model: "openai/gpt-oss-120b",
+      client: { chat: { completions: { create } } } as unknown as GroqChatClient,
+      sleep,
+    });
+    return { provider, create, sleep };
+  }
+  const answer = (text: string) => [
+    { choices: [{ delta: { content: text } }] },
+    { choices: [{ delta: {} }], x_groq: { usage: { prompt_tokens: 2100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 1400 } } } },
+  ];
+
+  it("a Groq 429 with retry-after 1.7 waits, retries once and streams the answer (llm_retries 1)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const groq = groqWith([
+      groq429("Rate limit reached on tokens per minute (TPM): Limit 8000, Used 7900, Requested 900. Please try again in 1.7s.", {
+        "retry-after": "1.7",
+      }),
+      answer("Lunch is in the Food Court [1]."),
+    ]);
+    mocks.llm = groq.provider;
+
+    const events = await ask({ question: "Where is lunch on day 1?" });
+
+    expect(groq.create).toHaveBeenCalledTimes(2);
+    expect(groq.sleep).toHaveBeenCalledWith(1950, expect.anything());
+    expect(events.filter((e) => e.event === "text").map((e) => e.data.text).join("")).toBe("Lunch is in the Food Court [1].");
+    expect(events.at(-1)?.data).toMatchObject({ answer_kind: "llm" });
+    expect(loggedRow()).toMatchObject({ answer_kind: "llm", llm_retries: 1, input_tokens: 2100, cached_input_tokens: 1400 });
+    vi.restoreAllMocks();
+  });
+
+  it("a per-minute 429 that cannot be retried gives minute_limit with the limit and the seconds, not 'busy'", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const groq = groqWith([
+      groq429("Rate limit reached on tokens per minute (TPM): Limit 8000, Used 7990, Requested 2500. Please try again in 29.3s.", {
+        "retry-after": "30",
+      }),
+    ]);
+    mocks.llm = groq.provider;
+
+    const events = await ask({ question: "Where is lunch on day 1?" });
+
+    expect(groq.create).toHaveBeenCalledTimes(1);
+    const text = events.filter((e) => e.event === "text").map((e) => e.data.text).join("");
+    expect(text).not.toBe(BUSY_ANSWER.en);
+    expect(text).toContain("8,000 tokens a minute");
+    expect(text).toContain("30 seconds");
+    expect(events.at(-1)?.data).toMatchObject({
+      answer_kind: "minute_limit",
+      notice: { service: "groq", scope: "minute", unit: "tokens", limit: 8000, reset_seconds: 30 },
+    });
+    expect(loggedRow()).toMatchObject({ answer_kind: "minute_limit", llm_retries: 0 });
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["en", "Where is lunch on day 1?", "about 3 hours"],
+    ["ar", "أين الغداء في اليوم الأول؟", "حوالي 3 ساعات"],
+  ] as const)("Groq's daily limit (reset 3h10m) gives the daily_limit answer in %s, not 'busy'", async (lang, question, time) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const groq = groqWith([
+      groq429("Rate limit reached for model `openai/gpt-oss-120b` on requests per day (RPD): Limit 100, Used 100, Requested 1.", {
+        "retry-after": "11400",
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-remaining-requests": "0",
+        "x-ratelimit-reset-requests": "3h10m",
+      }),
+    ]);
+    mocks.llm = groq.provider;
+
+    const events = await ask({ question });
+
+    expect(groq.create).toHaveBeenCalledTimes(1);
+    expect(groq.sleep).not.toHaveBeenCalled();
+    const text = events.filter((e) => e.event === "text").map((e) => e.data.text).join("");
+    expect(text).not.toBe(BUSY_ANSWER[lang]);
+    expect(text).toContain(time);
+    expect(events.at(-1)?.data).toMatchObject({ answer_kind: "daily_limit", notice: { scope: "daily", reset_seconds: 11400 } });
+    const row = loggedRow();
+    expect(row.answer_kind).toBe("daily_limit");
+    expect(row.error).toMatch(/^groq_daily_limit: /);
+    vi.restoreAllMocks();
+  });
+
+  it("after the first tool round sends only passages [1]-[3], and a citation of a tool item maps to its source card", async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({
+      id: 100 + i,
+      source_file: "faqs.md",
+      source_ref: `FAQ ${i + 1}`,
+      content: `FAQ passage ${i + 1}`,
+      score: 0.03 - i * 0.001,
+      similarity: 0.5 - i * 0.01,
+    }));
+    mocks.rpc.mockResolvedValue({ data: six, error: null });
+    const calls: LlmRequest[] = [];
+    const rounds: LlmEvent[][] = [
+      [
+        { type: "tool_calls", calls: [{ id: "call_0", name: "find_exhibitor", input: { name: "Lumen Displays" } }] },
+        { type: "final", inputTokens: 1000, outputTokens: 20 },
+      ],
+      [
+        { type: "text", text: "Lumen Displays is at booth B04 [4]." },
+        { type: "final", inputTokens: 900, outputTokens: 10 },
+      ],
+    ];
+    mocks.llm = {
+      name: "groq",
+      model: "openai/gpt-oss-120b",
+      async *stream(request) {
+        calls.push({ ...request, messages: request.messages.map((m) => ({ ...m })) });
+        for (const e of rounds[calls.length - 1] ?? []) yield e;
+      },
+    };
+
+    const events = await ask({ question: "Where is Lumen Displays?" });
+
+    // Round 1 saw all six passages; round 2 only [1] to [3], then the tool result numbered [4].
+    expect(calls[0]?.messages.at(-1)?.content).toContain("[6] (faqs.md, FAQ 6)");
+    const user2 = calls[1]?.messages.find((m) => m.role === "user")?.content ?? "";
+    expect(user2).toContain("[3] (faqs.md, FAQ 3)");
+    expect(user2).not.toContain("[4] (faqs.md");
+    expect(calls[1]?.messages.at(-1)?.content).toContain("[4] (exhibitors.csv, E14)");
+
+    // The screen's last sources list has the same numbers: [4] is the exhibitor card.
+    const lists = events.filter((e) => e.event === "sources").map((e) => e.data.passages as { n: number; file: string; ref: string }[]);
+    const last = lists.at(-1) ?? [];
+    expect(last.map((p) => p.n)).toEqual([1, 2, 3, 4]);
+    const cited = citedNumbers(events.filter((e) => e.event === "text").map((e) => e.data.text).join(""));
+    expect(cited).toEqual([4]);
+    expect(last.find((p) => p.n === 4)).toMatchObject({ file: "exhibitors.csv", ref: "E14" });
+  });
+});
+
+describe("answer text is plain", () => {
+  it("strips markdown split across pieces and turns 【1】 into [1] before it is sent", async () => {
+    mocks.llm = fakeLlm([
+      { type: "text", text: "Lunch is at the Food Court, Hall B 【" },
+      { type: "text", text: "1†L2-L4】. Tap *" },
+      { type: "text", text: "*Confirm*" },
+      { type: "text", text: "* or say `yes`." },
+      { type: "final", inputTokens: 900, outputTokens: 30 },
+    ]);
+    const events = await ask({ question: "Where is lunch on day 1?" });
+    const texts = events.filter((e) => e.event === "text").map((e) => e.data.text as string);
+    const answer = texts.join("");
+    expect(answer).toBe("Lunch is at the Food Court, Hall B [1]. Tap Confirm or say yes.");
+    // No piece shows a marker half-sent.
+    for (const t of texts) expect(t).not.toMatch(/[*`【】]/);
+    expect(citedNumbers(answer)).toEqual([1]);
   });
 });
