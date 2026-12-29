@@ -16,6 +16,7 @@ import {
   filterSessions,
   findSessions,
   matchSpeakers,
+  moreNote,
   sessionSource,
   type SessionRecord,
 } from "@/lib/tools/findSessions";
@@ -105,6 +106,24 @@ describe("match helpers", () => {
 });
 
 // ---------------------------------------------------------------------------
+
+describe("find_sessions: a list cut at 5", () => {
+  it("with a day, points the model to the next start time for the rest (ar-05: day 2 from 10:45, 7 sessions)", () => {
+    const matched = filterSessions(SESSIONS, { day: 2, after: "10:45" }, SPEAKERS).sessions;
+    expect(matched.length).toBeGreaterThan(5);
+    const note = moreNote(matched, 5, 2);
+    expect(note).toMatch(/^Showing the first 5 of \d+ matching sessions\./);
+    expect(note).toContain(`after "${matched[5]?.start_time.slice(0, 5)}"`);
+    // The follow-up call finds the rest, the sixth included.
+    const rest = filterSessions(SESSIONS, { day: 2, after: matched[5]?.start_time.slice(0, 5) }, SPEAKERS).sessions;
+    expect(rest.map((s) => s.session_id)).toEqual(expect.arrayContaining(matched.slice(5).map((s) => s.session_id)));
+  });
+
+  it("across days, offers the rest instead of a time", () => {
+    const matched = filterSessions(SESSIONS, {}, SPEAKERS).sessions;
+    expect(moreNote(matched, 5, undefined)).toMatch(/offer to list them\.$/);
+  });
+});
 
 describe("find_sessions filters", () => {
   it("with no filters returns every session in time order", () => {

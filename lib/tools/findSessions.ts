@@ -11,6 +11,20 @@ import { ToolError, type ToolContext, type ToolDefinition, type ToolResult, type
  */
 export const MAX_SESSIONS = 5;
 
+/**
+ * The note for a list cut at MAX_SESSIONS. With a day filter, the next start
+ * time is the way to the rest (after is inclusive, so nothing is skipped);
+ * across days there is no single time, so the model offers the rest instead.
+ */
+export function moreNote(sessions: SessionRecord[], shownCount: number, day: number | undefined): string {
+  const head = `Showing the first ${shownCount} of ${sessions.length} matching sessions.`;
+  const next = sessions[shownCount];
+  if (day !== undefined && next) {
+    return `${head} If the visitor asked for all of them, call find_sessions again with the same filters and after "${hhmm(next.start_time)}" for the rest.`;
+  }
+  return `${head} Say how many more there are and offer to list them.`;
+}
+
 const time = z
   .string()
   .max(20)
@@ -215,7 +229,7 @@ export const findSessions: ToolDefinition<typeof findSessionsSchema> = {
         ...sessionSource(s, speakers),
         modelContent: compactSession(s, seats.get(s.session_id) ?? null),
       })),
-      note: sessions.length > shown.length ? `Showing the first ${shown.length} of ${sessions.length} matching sessions.` : undefined,
+      note: sessions.length > shown.length ? moreNote(sessions, shown.length, input.day) : undefined,
     };
   },
 };
