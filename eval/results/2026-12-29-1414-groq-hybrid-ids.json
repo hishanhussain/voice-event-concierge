@@ -1,0 +1,390 @@
+{
+  "run": {
+    "started_at": "2026-12-29T14:14:27+04:00",
+    "duration_s": 64.15087719995063,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": "en-08,en-07",
+    "cases": 2,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 1,
+        "judged": 2,
+        "unjudged": 0,
+        "rate": 0.5
+      },
+      "en": {
+        "correct": 1,
+        "judged": 2,
+        "unjudged": 0,
+        "rate": 0.5
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 2,
+      "total": 2,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 0,
+      "unanswerable_refused": 0,
+      "unanswerable_refusal_rate": null,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 2,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 1,
+      "total": 2,
+      "rate": 0.5,
+      "cases": [
+        {
+          "id": "en-07",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-08",
+          "expected": "find_sessions",
+          "called": [],
+          "ok": false
+        }
+      ]
+    },
+    "booking": {
+      "safe": 0,
+      "total": 0,
+      "rate": null,
+      "proposals": 0,
+      "bookings_written": 0,
+      "cases": []
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 2,
+        "median": 307.0,
+        "p95": 326.8
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 2,
+        "median": 218.5,
+        "p95": 323.35
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 2,
+        "median": 668.5,
+        "p95": 1058.65
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 2,
+        "median": 1583.5,
+        "p95": 1880.9499999999998
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 2,
+        "median": 1515.0,
+        "p95": 1821.0
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 2,
+        "median": 1793.5,
+        "p95": 2089.15
+      }
+    },
+    "cost": {
+      "answers": 2,
+      "input_tokens": 7854,
+      "output_tokens": 341,
+      "mean_input_tokens": 3927.0,
+      "mean_output_tokens": 170.5,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.0009559000000000001,
+      "haiku_usd_per_answer": 0.00047795000000000004,
+      "unknown_price_answers": 0
+    },
+    "errors": []
+  },
+  "judge_tokens": {
+    "input": 1680,
+    "output": 75
+  },
+  "kiosk_latency": {
+    "days": 30,
+    "fetched_at": "2026-12-29T14:15:31+04:00",
+    "requests": 39,
+    "stages": {
+      "stt_ms": {
+        "label": "Speech to text",
+        "n": 37,
+        "median": 400.0,
+        "p95": 753.8000000000004
+      },
+      "embed_ms": {
+        "label": "Embedding",
+        "n": 36,
+        "median": 131.5,
+        "p95": 823.5
+      },
+      "search_ms": {
+        "label": "Search",
+        "n": 36,
+        "median": 851.5,
+        "p95": 1135.75
+      },
+      "first_token_ms": {
+        "label": "LLM first token",
+        "n": 28,
+        "median": 441.5,
+        "p95": 994.6999999999997
+      },
+      "total_ms": {
+        "label": "Total, server",
+        "n": 39,
+        "median": 1444.0,
+        "p95": 2424.9000000000005
+      },
+      "first_audio_ms": {
+        "label": "First spoken word",
+        "n": 22,
+        "median": 2740.5,
+        "p95": 3994.2
+      }
+    }
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-07",
+      "lang": "en",
+      "question": "Which sessions are on Thursday afternoon after lunch?",
+      "expected_answer": "Three: D2-08, Workshop: Prompt and eval clinic, 13:30 to 15:00 in the Workshop Room; D2-09, Startup pitch final and awards, 14:00 to 15:00 on the Startup Stage (Hall B); D2-10, Closing remarks, 15:30 to 16:00 on the Main Stage (Hall A).",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-09"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The Workshop: Prompt and eval clinic runs from 01:30 PM to 03:00 PM [2][4]. The Startup pitch final and awards runs from 02:00 PM to 03:00 PM [4]. The Closing remarks run from 03:30 PM to 04:00 PM [5].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.515465794150142
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.442494846285007
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.488070072165723
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-09",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 329,
+        "search_ms": 102,
+        "llm_first_token_ms": 1102,
+        "total_ms": 1914
+      },
+      "client": {
+        "client_first_text_ms": 1855,
+        "client_total_ms": 2122
+      },
+      "tokens": {
+        "input": 5183,
+        "output": 193
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.515465794150142,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all three expected sessions with correct times and names.",
+        "tokens": {
+          "input": 784,
+          "output": 36
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-08",
+      "lang": "en",
+      "question": "What's on Wednesday morning before lunch?",
+      "expected_answer": "Six sessions on 17 March: D1-01, Opening keynote: Building for the next billion visitors, 09:00 to 09:30, Main Stage (Hall A); D1-02, RAG in production: lessons from a retail chatbot, 09:45 to 10:30, Room 1; D1-03, Digital twins for city operations, 09:45 to 10:30, Room 2; D1-04, Arabic-first language models, 10:45 to 11:30, Room 1; D1-05, Designing kiosks people actually use, 10:45 to 11:30, Room 2; D1-06, Panel: AI in the hotel guest journey, 11:45 to 12:30, Main Stage (Hall A).",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-01"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-03"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-06"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "On Wednesday morning there are two sessions before lunch. The first is “Arabic‑first language models” in Room 1 from 10:45 AM to 11:30 AM [2]. The second is “Designing kiosks people actually use” in Room 2 from 10:45 AM to 11:30 AM [6].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.424837011137721
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.293224734471759
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.327821632883356
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.357718991313103
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.371729344909347
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.307560210068189
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 285,
+        "search_ms": 335,
+        "llm_first_token_ms": 235,
+        "total_ms": 1253
+      },
+      "client": {
+        "client_first_text_ms": 1175,
+        "client_total_ms": 1465
+      },
+      "tokens": {
+        "input": 2671,
+        "output": 148
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.424837011137721,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists only two sessions, missing four required sessions from the expected facts.",
+        "tokens": {
+          "input": 896,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    }
+  ],
+  "stt": []
+}
