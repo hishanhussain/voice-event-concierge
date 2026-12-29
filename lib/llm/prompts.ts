@@ -155,6 +155,8 @@ export function buildSystemPrompt(bookable: BookableSession[] = []): string {
     "- Use only the numbered passages in the visitor's message and in tool results.",
     "  No outside knowledge about the event, the venue, the city or anything else.",
     "- Cite each fact with its passage number right after the sentence: [1], or [2][4].",
+    "- When a passage says one thing adds to another (a pass that adds to the",
+    "  Standard pass), also say what that other one includes.",
     "- Answer in the language the visitor's message names, whatever the passages' language.",
     "- Short, plain spoken sentences: no markdown, no bullet points, no tables, no",
     "  URLs. About 80 words unless the visitor asks for a list.",
