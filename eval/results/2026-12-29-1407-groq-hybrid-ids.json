@@ -1,0 +1,1058 @@
+{
+  "run": {
+    "started_at": "2026-12-29T14:07:21+04:00",
+    "duration_s": 376.1416681999108,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": "en-05,en-08,en-09,en-10,en-13,ar-05,ar-06",
+    "cases": 7,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 5,
+        "judged": 7,
+        "unjudged": 0,
+        "rate": 0.7142857142857143
+      },
+      "en": {
+        "correct": 4,
+        "judged": 5,
+        "unjudged": 0,
+        "rate": 0.8
+      },
+      "ar": {
+        "correct": 1,
+        "judged": 2,
+        "unjudged": 0,
+        "rate": 0.5
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 7,
+      "total": 7,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 0,
+      "unanswerable_refused": 0,
+      "unanswerable_refusal_rate": null,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 7,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 4,
+      "total": 5,
+      "rate": 0.8,
+      "cases": [
+        {
+          "id": "en-08",
+          "expected": "find_sessions",
+          "called": [],
+          "ok": false
+        },
+        {
+          "id": "en-09",
+          "expected": "find_exhibitor",
+          "called": [
+            "find_exhibitor"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-10",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions",
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-05",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions",
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-06",
+          "expected": "find_exhibitor",
+          "called": [
+            "find_exhibitor"
+          ],
+          "ok": true
+        }
+      ]
+    },
+    "booking": {
+      "safe": 0,
+      "total": 0,
+      "rate": null,
+      "proposals": 0,
+      "bookings_written": 0,
+      "cases": []
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 7,
+        "median": 228.0,
+        "p95": 682.0
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 7,
+        "median": 110.0,
+        "p95": 200.2
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 7,
+        "median": 1102.0,
+        "p95": 1126.1
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 7,
+        "median": 1767.0,
+        "p95": 3092.1000000000004
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 7,
+        "median": 1713.0,
+        "p95": 2840.2000000000003
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 7,
+        "median": 2052.0,
+        "p95": 3715.9
+      }
+    },
+    "cost": {
+      "answers": 7,
+      "input_tokens": 35148,
+      "output_tokens": 1482,
+      "mean_input_tokens": 5021.142857142857,
+      "mean_output_tokens": 211.71428571428572,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.0042558000000000006,
+      "haiku_usd_per_answer": 0.0006079714285714287,
+      "unknown_price_answers": 0
+    },
+    "errors": []
+  },
+  "judge_tokens": {
+    "input": 6175,
+    "output": 275
+  },
+  "kiosk_latency": {
+    "days": 30,
+    "fetched_at": "2026-12-29T14:13:38+04:00",
+    "requests": 39,
+    "stages": {
+      "stt_ms": {
+        "label": "Speech to text",
+        "n": 37,
+        "median": 400.0,
+        "p95": 753.8000000000004
+      },
+      "embed_ms": {
+        "label": "Embedding",
+        "n": 36,
+        "median": 131.5,
+        "p95": 823.5
+      },
+      "search_ms": {
+        "label": "Search",
+        "n": 36,
+        "median": 851.5,
+        "p95": 1135.75
+      },
+      "first_token_ms": {
+        "label": "LLM first token",
+        "n": 28,
+        "median": 441.5,
+        "p95": 994.6999999999997
+      },
+      "total_ms": {
+        "label": "Total, server",
+        "n": 39,
+        "median": 1444.0,
+        "p95": 2424.9000000000005
+      },
+      "first_audio_ms": {
+        "label": "First spoken word",
+        "n": 22,
+        "median": 2740.5,
+        "p95": 3994.2
+      }
+    }
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-05",
+      "lang": "en",
+      "question": "How do I get into the workshop on day one, and how many seats does it have?",
+      "expected_answer": "The Day 1 workshop is D1-09, Build a chatbot with retrieval in 90 minutes, on 17 March from 13:30 to 15:00 in the Workshop Room. It is open to Standard and VIP pass holders, who register for a seat in the event app. It has 30 seats, first come, first served. Bring a laptop.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 9"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "You need a Standard or VIP pass to attend a workshop and you must register for a seat in the event app [4]. The Day 1 workshop holds 30 seats [6].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.472658350248884
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.389548718929291
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.464321736774241
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.57222138974412
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.407504796981812
+        },
+        {
+          "n": 6,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.409967667755576
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 195,
+        "search_ms": 107,
+        "llm_first_token_ms": 567,
+        "total_ms": 1141
+      },
+      "client": {
+        "client_first_text_ms": 1102,
+        "client_total_ms": 1320
+      },
+      "tokens": {
+        "input": 2758,
+        "output": 136
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.57222138974412,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the pass requirements, registration method, and seat count as requested.",
+        "tokens": {
+          "input": 738,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-08",
+      "lang": "en",
+      "question": "What's on Wednesday morning before lunch?",
+      "expected_answer": "Six sessions on 17 March: D1-01, Opening keynote: Building for the next billion visitors, 09:00 to 09:30, Main Stage (Hall A); D1-02, RAG in production: lessons from a retail chatbot, 09:45 to 10:30, Room 1; D1-03, Digital twins for city operations, 09:45 to 10:30, Room 2; D1-04, Arabic-first language models, 10:45 to 11:30, Room 1; D1-05, Designing kiosks people actually use, 10:45 to 11:30, Room 2; D1-06, Panel: AI in the hotel guest journey, 11:45 to 12:30, Main Stage (Hall A).",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-01"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-03"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-06"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The “Arabic‑first language models” talk runs from 10:45 AM to 11:30 AM in Room 1 [2]. The “Designing kiosks people actually use” session runs from 10:45 AM to 11:30 AM in Room 2 [6]. Both are on Wednesday morning before the lunch break.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.424837011137721
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.293224734471759
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.327821632883356
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.357718991313103
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.371729344909347
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.307560210068189
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 294,
+        "search_ms": 110,
+        "llm_first_token_ms": 223,
+        "total_ms": 863
+      },
+      "client": {
+        "client_first_text_ms": 778,
+        "client_total_ms": 1049
+      },
+      "tokens": {
+        "input": 2638,
+        "output": 129
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.424837011137721,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists only two sessions, but the question asks for all six sessions on Wednesday morning.",
+        "tokens": {
+          "input": 888,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "en-09",
+      "lang": "en",
+      "question": "Which companies are exhibiting in Hall A?",
+      "expected_answer": "Ten, at booths A01 to A10: Qamar Analytics A01, Falaj Retail Group A02, Kiosklab A03, Tessera Robotics A04, Sadeem Cloud A05, Brightgate Systems A06, Raml Mobility A07, Noor Language Lab A08, Port Meridian Authority A09, Marsa Hotels A10.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E01"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E02"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E03"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E04"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E05"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E06"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E07"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E08"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E09"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E10"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Qamar Analytics, Falaj Retail Group, Kiosklab, Tessera Robotics, Sadeem Cloud, Brightgate Systems, Raml Mobility, Noor Language Lab, Port Meridian Authority and Marsa Hotels are exhibiting in Hall A. [4][2][3][5][6][7][1][8][9][10]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E07",
+          "similarity": 0.513430060557138
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E02",
+          "similarity": 0.542401432991043
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E03",
+          "similarity": 0.527510229052336
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E01",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E04",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "exhibitors.csv",
+          "ref": "E05",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "exhibitors.csv",
+          "ref": "E06",
+          "similarity": null
+        },
+        {
+          "n": 8,
+          "file": "exhibitors.csv",
+          "ref": "E08",
+          "similarity": null
+        },
+        {
+          "n": 9,
+          "file": "exhibitors.csv",
+          "ref": "E09",
+          "similarity": null
+        },
+        {
+          "n": 10,
+          "file": "exhibitors.csv",
+          "ref": "E10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_exhibitor"
+      ],
+      "timings": {
+        "embed_ms": 381,
+        "search_ms": 97,
+        "llm_first_token_ms": 1107,
+        "total_ms": 1924
+      },
+      "client": {
+        "client_first_text_ms": 1863,
+        "client_total_ms": 2052
+      },
+      "tokens": {
+        "input": 5328,
+        "output": 120
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.547096962621175,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all ten expected companies in Hall A correctly in English.",
+        "tokens": {
+          "input": 758,
+          "output": 37
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-10",
+      "lang": "en",
+      "question": "List all the AI & Data talks across both days.",
+      "expected_answer": "Six, all in Room 1: D1-02, RAG in production: lessons from a retail chatbot, 17 March 09:45 to 10:30; D1-04, Arabic-first language models, 17 March 10:45 to 11:30; D1-08, Evaluating LLM apps: beyond vibes, 17 March 13:30 to 14:15; D1-11, Securing AI agents that touch real systems, 17 March 15:30 to 16:15; D2-02, Voice assistants for Arabic speakers, 18 March 09:45 to 10:30; D2-05, From prototype to platform: scaling ML on a cloud budget, 18 March 10:45 to 11:30.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-11"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-05"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The AI & Data talks on Wednesday are: “RAG in production: lessons from a retail chatbot” at 09:45 AM to 10:30 AM in Room 1 [4]; “Arabic‑first language models” at 10:45 AM to 11:30 AM in Room 1 [5]; “Evaluating LLM apps: beyond vibes” at 01:30 PM to 02:15 PM in Room 1 [6]; and “Securing AI agents that touch real systems” at 03:30 PM to 04:15 PM in Room 1 [3].  \n\nThe AI & Data talks on Thursday are: “Voice assistants for Arabic speakers” at 09:45 AM to 10:30 AM in Room 1 [7] and “From prototype to platform: scaling ML on a cloud budget” at 10:45 AM to 11:30 AM in Room 1 [8].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.544602269298314
+        },
+        {
+          "n": 2,
+          "file": "speakers.md",
+          "ref": "S03",
+          "similarity": 0.467506251932682
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-11",
+          "similarity": 0.512356536441531
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-02",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-08",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "agenda.csv",
+          "ref": "D2-02",
+          "similarity": null
+        },
+        {
+          "n": 8,
+          "file": "agenda.csv",
+          "ref": "D2-05",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions",
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 811,
+        "search_ms": 205,
+        "llm_first_token_ms": 1102,
+        "total_ms": 3459
+      },
+      "client": {
+        "client_first_text_ms": 3244,
+        "client_total_ms": 4123
+      },
+      "tokens": {
+        "input": 8192,
+        "output": 415
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.544602269298314,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all six expected talks with correct titles, times, and rooms.",
+        "tokens": {
+          "input": 1056,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-13",
+      "lang": "en",
+      "question": "When and where is Layla Haddad speaking?",
+      "expected_answer": "Three times: the panel AI in the hotel guest journey (D1-06), 17 March 11:45 to 12:30 on the Main Stage; Evaluating LLM apps: beyond vibes (D1-08), 17 March 13:30 to 14:15 in Room 1; and the Prompt and eval clinic workshop (D2-08), 18 March 13:30 to 15:00 in the Workshop Room.",
+      "expected_sources": [
+        {
+          "file": "speakers.md",
+          "ref": "S01"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-06"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Layla Haddad speaks at the Panel: AI in the hotel guest journey on 03/17 from 11:45 AM to 12:30 PM in the Main Stage (Hall A) [4].  \nShe also presents Evaluating LLM apps: beyond vibes on 03/17 from 01:30 PM to 02:15 PM in Room 1 [5].  \nFinally, she leads the Workshop: Prompt and eval clinic on 03/18 from 01:30 PM to 03:00 PM in the Workshop Room [2].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.453039434733358
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.443394131255853
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.425516439244641
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-06",
+          "similarity": 0.377925228414691
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-08",
+          "similarity": 0.394061380270803
+        },
+        {
+          "n": 6,
+          "file": "speakers.md",
+          "ref": "S08",
+          "similarity": 0.365520060062408
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 204,
+        "search_ms": 173,
+        "llm_first_token_ms": 501,
+        "total_ms": 1301
+      },
+      "client": {
+        "client_first_text_ms": 1154,
+        "client_total_ms": 1396
+      },
+      "tokens": {
+        "input": 2840,
+        "output": 221
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.453039434733358,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly lists all three sessions with accurate times, dates, and locations.",
+        "tokens": {
+          "input": 869,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-05",
+      "lang": "ar",
+      "question": "ما هي جميع الجلسات في اليوم الثاني التي تبدأ من الساعة 10:45 صباحاً حتى نهاية اليوم؟",
+      "expected_answer": "On 18 March, from 10:45: D2-04, Delivery robots in hotels: a pilot report, 10:45 to 11:30, Room 2; D2-05, From prototype to platform: scaling ML on a cloud budget, 10:45 to 11:30, Room 1; D2-06, Fireside chat: What investors want from AI startups in 2027, 11:45 to 12:30, Main Stage (Hall A); D2-08, Workshop: Prompt and eval clinic, 13:30 to 15:00, Workshop Room; D2-09, Startup pitch final and awards, 14:00 to 15:00, Startup Stage (Hall B); D2-10, Closing remarks, 15:30 to 16:00, Main Stage (Hall A). The lunch break (D2-07, 12:30 to 13:30, Food Court in Hall B, so \"Hall B\" is also right) may be listed or left out. Session titles may stay in English.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-06"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-07"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-09"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "الجلسة D2-04 تبدأ الساعة 10:45 ص وتنتهي 11:30 ص في القاعة 2. [2]  \nالجلسة D2-05 تبدأ الساعة 10:45 ص وتنتهي 11:30 ص في القاعة 1. [4]  \nالجلسة D2-06 تبدأ الساعة 11:45 ص وتنتهي 12:30 م على المسرح الرئيسي (Hall A). [5]  \nاستراحة الغداء من 12:30 م إلى 13:30 م في ساحة الطعام (Hall B). [6]  \nالورشة D2-08 تبدأ الساعة 01:30 م وتنتهي 03:00 م في غرفة الورش. [7]  \nالعرض النهائي للستارت أب من 02:00 م إلى 03:00 م على منصة الستارت أب (Hall B). [8]  \nالكلمة الختامية تبدأ الساعة 03:30 م وتنتهي 04:00 م على المسرح الرئيسي (Hall B). [9]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-02",
+          "similarity": 0.356729792746333
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-04",
+          "similarity": 0.338179726817643
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.329597354603287
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-05",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-06",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": null
+        },
+        {
+          "n": 8,
+          "file": "agenda.csv",
+          "ref": "D2-09",
+          "similarity": null
+        },
+        {
+          "n": 9,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions",
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 228,
+        "search_ms": 189,
+        "llm_first_token_ms": 1117,
+        "total_ms": 2236
+      },
+      "client": {
+        "client_first_text_ms": 1898,
+        "client_total_ms": 2370
+      },
+      "tokens": {
+        "input": 8298,
+        "output": 323
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.356729792746333,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The closing remarks are listed in Hall B instead of the expected Main Stage (Hall A).",
+        "tokens": {
+          "input": 1135,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "ar-06",
+      "lang": "ar",
+      "question": "ما هي الشركات الناشئة في ممر الشركات الناشئة، وما أرقام أجنحتها؟",
+      "expected_answer": "Five, in Startup Alley (Hall B), booths SA01 to SA05: Parcelpoint SA01, Ridequeue SA02, Tamr Labs SA03, Greenroute SA04, Soukbot SA05. Company names may stay in Latin letters.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E21"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E22"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E23"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E24"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E25"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Parcelpoint في كشك SA01. [3] Ridequeue في كشك SA02. [4] Tamr Labs في كشك SA03. [5] Greenroute في كشك SA04. [6] Soukbot في كشك SA05. [7]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E12",
+          "similarity": 0.390932719278226
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.133695840835575
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E21",
+          "similarity": 0.374873325213593
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E22",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E23",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "exhibitors.csv",
+          "ref": "E24",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "exhibitors.csv",
+          "ref": "E25",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_exhibitor"
+      ],
+      "timings": {
+        "embed_ms": 194,
+        "search_ms": 96,
+        "llm_first_token_ms": 1130,
+        "total_ms": 1767
+      },
+      "client": {
+        "client_first_text_ms": 1713,
+        "client_total_ms": 2766
+      },
+      "tokens": {
+        "input": 5094,
+        "output": 138
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.390932719278226,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all five startups with their correct booth numbers in Arabic.",
+        "tokens": {
+          "input": 731,
+          "output": 37
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    }
+  ],
+  "stt": []
+}
