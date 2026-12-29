@@ -35,7 +35,7 @@ from dotenv import load_dotenv
 import metrics
 from judge import QuotaError, judge
 from kiosk_latency import fetch_kiosk_latency
-from pacing import Pacer
+from pacing import DailyLimit, limit_retry_wait, Pacer
 from report import render
 
 HERE = Path(__file__).resolve().parent
@@ -202,12 +202,20 @@ def run_case(
         return reply
 
     reply = paced_ask()
-    if reply["done"] and reply["done"].get("answer_kind") == "busy":
-        print("   busy answer (a free limit was hit); waiting 65 s and trying once more", flush=True)
-        time.sleep(65)
-        reply = paced_ask()
-        if reply["done"] and reply["done"].get("answer_kind") == "busy":
-            raise StopRun(f"{case['id']}: the app answered 'busy' twice (Groq or Voyage free limit). Check the server log.")
+    # busy / minute_limit: wait and ask once more; daily_limit: stop the run (pacing.limit_retry_wait).
+    try:
+        wait = limit_retry_wait(reply["done"])
+        if wait is not None:
+            kind = reply["done"].get("answer_kind")
+            print(f"   {kind} answer (a free limit was hit); waiting {wait:.0f} s and trying once more", flush=True)
+            time.sleep(wait)
+            reply = paced_ask()
+            if limit_retry_wait(reply["done"]) is not None:
+                raise StopRun(
+                    f"{case['id']}: the app hit a free limit twice ({reply['done'].get('answer_kind')}). Check the server log."
+                )
+    except DailyLimit as err:
+        raise StopRun(f"{case['id']}: {err} Run the cases that are left with --ids once it has refilled.") from err
 
     done = reply["done"] or {}
     if args.search == "vector" and done and done.get("search") != "vector":
