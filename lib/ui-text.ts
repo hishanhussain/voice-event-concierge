@@ -1,5 +1,6 @@
 import type { ConfirmErrorCode, UnavailableReason } from "@/lib/booking";
 import type { Lang } from "@/lib/lang";
+import { arabicSeconds } from "@/lib/limits";
 
 /**
  * Every piece of kiosk UI text, in both languages. Answers come from the
@@ -152,7 +153,7 @@ export const UI_TEXT = {
       dailyTitle: "تم بلوغ الحد اليومي المجاني",
       minuteTitle: "تم بلوغ حد الدقيقة المجاني",
       watchVideo: "شاهد فيديو العرض (90 ثانية)",
-      countdown: (s: number) => `يمكنك السؤال مرة أخرى بعد ${s} ثانية`,
+      countdown: (s: number) => `يمكنك السؤال مرة أخرى بعد ${arabicSeconds(s)}`,
       keywordNote: "تمت الإجابة بالبحث بالكلمات: تسمح الخطة المجانية بثلاث عمليات بحث في الدقيقة.",
       quotaLeft: (remaining: number, limit: number) => `عرض مجاني: بقيت ${remaining} من ${limit} إجابة اليوم`,
       quotaEmpty: (time: string) => `تم بلوغ الحد اليومي المجاني، ستتوفر إجابات أخرى بعد ${time}`,

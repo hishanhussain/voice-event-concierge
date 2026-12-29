@@ -14,7 +14,7 @@ import {
   type BookingCardState,
   type BookingProposal,
 } from "@/lib/booking";
-import type { LlmEvent, LlmProvider, LlmRequest } from "@/lib/llm/types";
+import { LlmError, type LlmEvent, type LlmProvider, type LlmRequest } from "@/lib/llm/types";
 import { parseAgenda } from "@/scripts/agenda";
 
 /**
@@ -482,8 +482,15 @@ describe("booking in /api/chat", () => {
       }));
   }
 
-  /** A model that makes the given tool calls in round 1, then says `text`. */
-  function scriptedLlm(calls: { name: string; input: Row }[], text: string): LlmProvider & { calls: LlmRequest[] } {
+  /**
+   * A model that makes the given tool calls in round 1, then says `text`. With
+   * `fail`, round 2 throws it instead (after saying `text`, if any).
+   */
+  function scriptedLlm(
+    calls: { name: string; input: Row }[],
+    text: string,
+    fail?: Error,
+  ): LlmProvider & { calls: LlmRequest[] } {
     const seen: LlmRequest[] = [];
     return {
       name: "groq",
@@ -494,12 +501,30 @@ describe("booking in /api/chat", () => {
         if (seen.length === 1) {
           yield { type: "tool_calls", calls: calls.map((c, i) => ({ id: `call_${i}`, ...c })) };
         } else {
-          yield { type: "text", text };
+          if (text !== "") yield { type: "text", text };
+          if (fail) throw fail;
         }
         yield { type: "final", inputTokens: 100, outputTokens: 20 };
       },
     };
   }
+
+  const minute429 = () =>
+    new LlmError("groq", "rate_limit", "Rate limit reached ... tokens per minute (TPM): Limit 8000. Please try again in 15s.", {
+      status: 429,
+      rateLimit: { scope: "minute", unit: "tokens", limit: 8000, waitSeconds: 15 },
+    });
+  const daily429 = () =>
+    new LlmError("groq", "rate_limit", "groq_daily_limit: Rate limit reached ... requests per day (RPD): Limit 100.", {
+      status: 429,
+      rateLimit: { scope: "daily", unit: "requests", limit: 100, waitSeconds: 3600 },
+    });
+  const textOf = (events: SseEvent[]) =>
+    events
+      .filter((e) => e.event === "text")
+      .map((e) => e.data.text)
+      .join("");
+  const loggedRow = () => mocks.db.tables.request_log.at(-1) as Record<string, unknown>;
 
   async function ask(question: string) {
     const res = await chatPost(
@@ -563,6 +588,80 @@ describe("booking in /api/chat", () => {
     });
     expect(events.some((e) => e.event === "booking_proposal")).toBe(false);
     expect(mocks.db.tables.booking_proposals).toHaveLength(0);
+  });
+
+  describe("the model fails after the card is on screen", () => {
+    it("a per-minute 429 reads the card's details back, not the limit card", async () => {
+      mocks.llm = scriptedLlm([{ name: "propose_booking", input: { session_id: "D2-08" } }], "", minute429());
+
+      const events = await ask("Book me into the prompt and eval clinic");
+
+      expect(events.map((e) => e.event)).toEqual(["sources", "booking_proposal", "text", "done"]);
+      const text = textOf(events);
+      expect(text).toContain('"Workshop: Prompt and eval clinic"');
+      expect(text).toContain("Thursday 18 March, 01:30 PM to 03:00 PM, in the Workshop Room");
+      expect(text).toContain("Nothing is booked yet: tap Confirm or say yes within 2 minutes.");
+      expect(text).not.toMatch(/booked\.|reserved|8,000 tokens/);
+      // A normal answer, so the screen shows the text and keeps the mic on for "yes".
+      const done = events.at(-1)?.data;
+      expect(done?.answer_kind).toBe("llm_fallback");
+      expect(done?.notice ?? null).toBeNull();
+      // The log keeps the real error.
+      const row = loggedRow();
+      expect(row.answer_kind).toBe("llm_fallback");
+      expect(row.error).toMatch(/^rate_limited: .*tokens per minute.*; booking read back from the card$/);
+      expect(mocks.db.tables.bookings).toHaveLength(0);
+    });
+
+    it("a daily 429 in Arabic reads the card back in Arabic; the log still starts with groq_daily_limit", async () => {
+      mocks.llm = scriptedLlm([{ name: "propose_booking", input: { session_id: "D2-08" } }], "", daily429());
+
+      const events = await ask("احجز لي مقعدا في ورشة Prompt and eval clinic");
+
+      const text = textOf(events);
+      expect(text).toContain("من 01:30 م إلى 03:00 م في Workshop Room");
+      expect(text).toContain("لم يتم الحجز بعد: اضغط تأكيد أو قل نعم خلال دقيقتين.");
+      expect(events.at(-1)?.data.answer_kind).toBe("llm_fallback");
+      expect(loggedRow().error).toMatch(/^groq_daily_limit: .*; booking read back from the card$/);
+    });
+
+    it("a full workshop says it is full", async () => {
+      for (let i = 0; i < 30; i++) mocks.db.tables.bookings.push({ session_id: "D2-08", booking_code: `CODE${i}` });
+      mocks.llm = scriptedLlm([{ name: "propose_booking", input: { session_id: "D2-08" } }], "", minute429());
+
+      const events = await ask("Book me into the prompt and eval clinic");
+
+      expect(events.some((e) => e.event === "booking_unavailable")).toBe(true);
+      expect(textOf(events)).toBe('"Workshop: Prompt and eval clinic" is full, so there are no seats left to book.');
+    });
+
+    it("once reply text has gone out, a later failure keeps the usual path", async () => {
+      mocks.llm = scriptedLlm(
+        [{ name: "propose_booking", input: { session_id: "D2-08" } }],
+        "The clinic is on 18 March. ",
+        minute429(),
+      );
+
+      const events = await ask("Book me into the prompt and eval clinic");
+
+      expect(textOf(events)).not.toContain("I've put a booking card");
+      expect(events.at(-1)?.data.answer_kind).toBe("minute_limit");
+    });
+
+    it("no card, no read-back: a 429 before any tool still gives the limit card", async () => {
+      mocks.llm = {
+        name: "groq",
+        model: "openai/gpt-oss-120b",
+        async *stream(): AsyncGenerator<LlmEvent> {
+          throw minute429();
+        },
+      };
+
+      const events = await ask("Book me into the prompt and eval clinic");
+
+      expect(events.some((e) => e.event === "booking_proposal")).toBe(false);
+      expect(events.at(-1)?.data.answer_kind).toBe("minute_limit");
+    });
   });
 
   it("allows one booking card per question", async () => {

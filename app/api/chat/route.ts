@@ -5,6 +5,7 @@ import { EmbedError } from "@/lib/embed/types";
 import { createAnswerCleaner } from "@/lib/answerText";
 import { detectLang, stripArabicDiacritics, type Lang } from "@/lib/lang";
 import {
+  bookingReadback,
   BUSY_ANSWER,
   buildSystemPrompt,
   buildUserMessage,
@@ -12,6 +13,7 @@ import {
   formatToolResult,
   HELP_DESK_ANSWER,
   minuteLimitAnswer,
+  type ShownBooking,
 } from "@/lib/llm/prompts";
 import { getLlmProvider } from "@/lib/llm/provider";
 import { LlmError, type LlmMessage, type LlmProvider, type ToolCall } from "@/lib/llm/types";
@@ -314,6 +316,11 @@ export async function POST(request: Request): Promise<Response> {
           notice,
         });
       };
+      // The booking card on screen, if any, and whether any answer text went out:
+      // if the model fails between the two, the card's details are read back instead.
+      let shownBooking: ShownBooking | null = null;
+      let textSent = false;
+
       const fail = (code: ChatErrorCode, err: unknown) => {
         const detail = err instanceof Error ? err.message : String(err);
         const limit = err instanceof LlmError && err.kind === "rate_limit" ? err.rateLimit : undefined;
@@ -326,6 +333,14 @@ export async function POST(request: Request): Promise<Response> {
         // Keep the fallback note, if any, so the row shows both failures.
         log.error = (log.error ? `${log.error}; then ${entry}` : entry).slice(0, 500);
         console.error(`/api/chat ${stage} ${code}:`, detail);
+        if (shownBooking && !textSent && !signal.aborted) {
+          // The card is on screen: read its details back rather than a limit or busy card,
+          // which would hide the answer and pause the mic the visitor needs to say yes.
+          log.error = `${log.error}; booking read back from the card`.slice(0, 500);
+          send("text", { text: bookingReadback(lang, shownBooking) });
+          done("llm_fallback");
+          return;
+        }
         if (code === "rate_limited" && limit?.scope === "daily" && err instanceof LlmError) {
           // Visitors (often recruiters) must not mistake the free plan's daily limit for a bug.
           const reset = limit.waitSeconds ?? lastGroqReading(llm.model)?.resetSeconds ?? null;
@@ -441,6 +456,7 @@ export async function POST(request: Request): Promise<Response> {
         const cleaner = createAnswerCleaner();
         const sendText = (text: string) => {
           if (text === "") return "";
+          textSent = true;
           send("text", { text });
           return text;
         };
@@ -458,6 +474,7 @@ export async function POST(request: Request): Promise<Response> {
           const booking = outcome.ok ? outcome.result.booking : undefined;
           if (booking) {
             bookingShown = true;
+            shownBooking = booking;
             if (booking.kind === "proposal") send("booking_proposal", booking.proposal);
             else send("booking_unavailable", booking.info);
           }

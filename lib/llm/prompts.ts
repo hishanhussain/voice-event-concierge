@@ -1,5 +1,6 @@
+import { formatSessionDate, PROPOSAL_TTL_SECONDS, type BookingProposal, type BookingUnavailable } from "@/lib/booking";
 import type { Lang } from "@/lib/lang";
-import { formatWait } from "@/lib/limits";
+import { arabicSeconds, formatWait } from "@/lib/limits";
 import type { Passage } from "@/lib/search";
 import type { BookableSession } from "@/lib/tools/data";
 
@@ -21,6 +22,43 @@ export const BUSY_ANSWER: Record<Lang, string> = {
   en: "Sorry, I'm a little busy right now. Please try again in a minute.",
   ar: "عذرًا، أنا مشغول قليلًا الآن. يرجى المحاولة مرة أخرى بعد دقيقة.",
 };
+
+/** A booking card the route has put on the screen (lib/tools/types.ts ToolResult.booking). */
+export type ShownBooking =
+  | { kind: "proposal"; proposal: BookingProposal }
+  | { kind: "unavailable"; info: BookingUnavailable };
+
+/**
+ * Said when the booking card is already on the screen but the model could not
+ * write its reply (most often Groq's free 8,000 tokens a minute ran out between
+ * the tool call and the answer). Built from the card itself, so the visitor
+ * still hears the details, and the time is always the card's own.
+ */
+export function bookingReadback(lang: Lang, card: ShownBooking): string {
+  if (card.kind === "unavailable") {
+    const { title, reason } = card.info;
+    if (reason === "full") {
+      return lang === "ar"
+        ? `جلسة "${title}" ممتلئة، فلا توجد مقاعد متاحة للحجز.`
+        : `"${title}" is full, so there are no seats left to book.`;
+    }
+    return lang === "ar" ? `جلسة "${title}" لا تحتاج إلى حجز.` : `"${title}" takes no booking, so there is nothing to book.`;
+  }
+  const p = card.proposal;
+  const minutes = Math.round(PROPOSAL_TTL_SECONDS / 60);
+  const date = formatSessionDate(p.date, lang);
+  if (lang === "ar") {
+    return (
+      `عرضت على الشاشة بطاقة حجز لجلسة "${p.title}" يوم ${date} من ${spokenTime(p.start_time, "ar")} ` +
+      `إلى ${spokenTime(p.end_time, "ar")} في ${p.room}. لم يتم الحجز بعد: اضغط تأكيد أو قل نعم خلال دقيقتين.`
+    );
+  }
+  return (
+    `I've put a booking card on the screen for "${p.title}" on ${date}, ${spokenTime(p.start_time, "en")} ` +
+    `to ${spokenTime(p.end_time, "en")}, in the ${p.room}. Nothing is booked yet: tap Confirm or say yes ` +
+    `within ${minutes} minutes.`
+  );
+}
 
 /**
  * Shown when Groq's free daily request limit is used up and no fallback can
@@ -61,7 +99,7 @@ export function minuteLimitAnswer(
         : n !== null && notice.unit === "tokens"
           ? `تسمح خطة الذكاء الاصطناعي المجانية لهذا العرض بـ ${n} رمز في الدقيقة، وقد تم بلوغ هذا الحد.`
           : "بلغ هذا العرض المجاني حد الدقيقة في خطة الذكاء الاصطناعي المجانية.";
-    return `${first} يمكنك السؤال مرة أخرى بعد ${seconds} ثانية.`;
+    return `${first} يمكنك السؤال مرة أخرى بعد ${arabicSeconds(seconds)}.`;
   }
   const first =
     n !== null && notice.unit === "requests"
