@@ -137,6 +137,17 @@ function arabicCount(n: number, one: string, two: string, few: string, many: str
 }
 
 /** A wait in plain words: "about 15 minutes", "about 3 hours" (and the Arabic). */
+/**
+ * A number of seconds in Arabic with the right noun form: ثانية واحدة,
+ * ثانيتين, 3 to 10 ثوانٍ, 11 and up ثانية ("8 ثانية" is wrong).
+ */
+export function arabicSeconds(n: number): string {
+  if (n === 1) return "ثانية واحدة";
+  if (n === 2) return "ثانيتين";
+  if (n >= 3 && n <= 10) return `${n} ثوانٍ`;
+  return `${n} ثانية`;
+}
+
 export function formatWait(seconds: number, lang: Lang): string {
   const s = Math.max(0, seconds);
   const minutes = Math.max(1, Math.round(s / 60));

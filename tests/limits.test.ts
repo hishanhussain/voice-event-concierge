@@ -7,7 +7,7 @@ import { GroqProvider, type GroqChatClient } from "@/lib/llm/groq";
 import { dailyLimitAnswer, minuteLimitAnswer } from "@/lib/llm/prompts";
 import { FallbackLlmProvider, forceDailyLimitActive } from "@/lib/llm/provider";
 import { LlmError, type LlmEvent, type LlmProvider } from "@/lib/llm/types";
-import { classifyGroqRateLimit, formatWait, parseGroqDuration, readGroqQuotaHeaders } from "@/lib/limits";
+import { arabicSeconds, classifyGroqRateLimit, formatWait, parseGroqDuration, readGroqQuotaHeaders } from "@/lib/limits";
 
 async function collect(events: AsyncIterable<LlmEvent>): Promise<LlmEvent[]> {
   const out: LlmEvent[] = [];
@@ -246,6 +246,18 @@ describe("limit parsing and wording", () => {
       "This free demo allows 10 questions a minute, and that's been reached. You can ask again in 42 seconds.",
     );
     expect(minuteLimitAnswer("ar", { unit: "requests", limit: 3, reset_seconds: 20 })).toContain("20 ثانية");
+    expect(minuteLimitAnswer("ar", { unit: "tokens", limit: 8000, reset_seconds: 8 })).toContain("بعد 8 ثوانٍ.");
+  });
+
+  it.each([
+    [1, "ثانية واحدة"],
+    [2, "ثانيتين"],
+    [3, "3 ثوانٍ"],
+    [10, "10 ثوانٍ"],
+    [11, "11 ثانية"],
+    [45, "45 ثانية"],
+  ])("arabicSeconds(%i) is %s", (n, expected) => {
+    expect(arabicSeconds(n)).toBe(expected);
   });
 });
 
