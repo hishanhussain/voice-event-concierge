@@ -12,17 +12,17 @@ import { ToolError, type ToolContext, type ToolDefinition, type ToolResult, type
 export const MAX_SESSIONS = 5;
 
 /**
- * The note for a list cut at MAX_SESSIONS. With a day filter, the next start
- * time is the way to the rest (after is inclusive, so nothing is skipped);
- * across days there is no single time, so the model offers the rest instead.
+ * The note for a list cut at MAX_SESSIONS: the next session's day and start
+ * time, for a second call that fetches the rest.
  */
 export function moreNote(sessions: SessionRecord[], shownCount: number, day: number | undefined): string {
   const head = `Showing the first ${shownCount} of ${sessions.length} matching sessions.`;
   const next = sessions[shownCount];
-  if (day !== undefined && next) {
-    return `${head} If the visitor asked for all of them, call find_sessions again with the same filters and after "${hhmm(next.start_time)}" for the rest.`;
-  }
-  return `${head} Say how many more there are and offer to list them.`;
+  if (!next) return head;
+  // Sessions come in day, then time order: the next one's day and start time
+  // reach the rest (after is inclusive, so nothing is skipped).
+  const dayPart = day === undefined ? `, day ${next.day}` : "";
+  return `${head} If the visitor asked for all of them, call find_sessions again with the same filters${dayPart} and after "${hhmm(next.start_time)}" for the rest.`;
 }
 
 const time = z
@@ -204,8 +204,9 @@ async function seatsLeft(sessions: SessionRecord[], ctx: ToolContext): Promise<M
 export const findSessions: ToolDefinition<typeof findSessionsSchema> = {
   name: "find_sessions",
   description:
-    "Look up agenda sessions by day, time, track, room, speaker or keywords. Filters are optional " +
-    "and combine with AND. Returns up to 5 sessions in time order, each a numbered passage to cite.",
+    "Look up agenda sessions by day, time, track, room, speaker or keywords. Always use it to list " +
+    "sessions: the search passages hold only a few. Filters are optional and combine with AND. " +
+    "Returns up to 5 sessions in time order, each a numbered passage to cite.",
   schema: findSessionsSchema,
   async run(input, ctx): Promise<ToolResult> {
     let query = ctx.supabase()

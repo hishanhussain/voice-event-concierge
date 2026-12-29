@@ -119,9 +119,12 @@ describe("find_sessions: a list cut at 5", () => {
     expect(rest.map((s) => s.session_id)).toEqual(expect.arrayContaining(matched.slice(5).map((s) => s.session_id)));
   });
 
-  it("across days, offers the rest instead of a time", () => {
-    const matched = filterSessions(SESSIONS, {}, SPEAKERS).sessions;
-    expect(moreNote(matched, 5, undefined)).toMatch(/offer to list them\.$/);
+  it("across days, gives the next session's day too (en-10: AI & Data talks on both days)", () => {
+    const matched = filterSessions(SESSIONS, { track: "AI & Data" }, SPEAKERS).sessions;
+    expect(matched.length).toBeGreaterThan(5);
+    const next = matched[5];
+    expect(moreNote(matched, 5, undefined)).toContain(`day ${next?.day} and after "${next?.start_time.slice(0, 5)}"`);
+    expect(moreNote(matched.slice(0, 5), 5, undefined)).toBe("Showing the first 5 of 5 matching sessions.");
   });
 });
 

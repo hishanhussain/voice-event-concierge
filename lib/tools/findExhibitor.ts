@@ -89,8 +89,9 @@ export function runFindExhibitor(input: FindExhibitorInput, rows: Exhibitor[]): 
 export const findExhibitor: ToolDefinition<typeof findExhibitorSchema> = {
   name: "find_exhibitor",
   description:
-    "Look up exhibitors by company name, category, hall or booth code. Filters are optional and " +
-    "combine with AND. Returns each one's hall, booth and description as a numbered passage to cite.",
+    "Look up exhibitors by company name, category, hall or booth code. Always use it to list the " +
+    'exhibitors in a hall (hall "Hall A") or area: the search passages hold only a few. Filters are ' +
+    "optional and combine with AND. Returns each one's hall, booth and description as a numbered passage to cite.",
   schema: findExhibitorSchema,
   async run(input) {
     return runFindExhibitor(input, loadExhibitors());
