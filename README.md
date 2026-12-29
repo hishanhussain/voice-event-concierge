@@ -79,14 +79,23 @@ The whole project runs at $0: no card on any account. Every provider call goes t
 | --- | --- | --- | --- |
 | Speech to text, EN + AR | Groq `whisper-large-v3-turbo` | about 20 req/min, 2,000 req/day | Browser Web Speech API |
 | Text to speech | Browser `speechSynthesis` | Arabic voice depends on the device | Groq Orpheus (EN + AR), about 100 req/day |
-| LLM | Groq `openai/gpt-oss-120b` | measured: 100 req/day per model, 8,000 tokens/min | A calm "busy, please try again" answer; Claude Haiku 5.5 is wired in if credit is added |
+| LLM | Groq `openai/gpt-oss-120b` | measured: 100 req/day per model, 8,000 tokens/min | Wait for retry-after and retry once if it is 6 s or less; Claude Haiku 5.5 is wired in if credit is added; otherwise a calm daily-limit or per-minute-limit card |
 | Eval judge | Groq `qwen/qwen3.8-27b` | its own 100 req/day, so judging doesn't use up the kiosk's quota | none needed |
-| Embeddings | Voyage `voyage-4` (1024 dims) | 3 req/min without a card | Cloudflare Workers AI `bge-m3` (1024 dims) |
+| Embeddings | Voyage `voyage-4` (1024 dims) | 3 req/min without a card | Cached query embeddings, then keyword-only search on a 429; Cloudflare Workers AI `bge-m3` (1024 dims) |
 | Database, vectors, bookings | Supabase Free (Postgres + pgvector + full-text) | 500 MB; pauses after 7 idle days | a daily keep-alive job runs one real search |
 | Hosting | Vercel Hobby (Next.js) | 1M function calls a month | Cloudflare Workers |
 | CI | GitHub Actions (public repo) | free | none needed |
 
-To keep strangers from draining the free quotas, `/api/chat`, `/api/stt` and `/api/tts` are rate limited to 10 requests a minute per IP. The limit is keyed by a hash, so no IP is stored. Each request is also capped: audio at 15 s and 2 MB, questions at 500 characters, answers at 400 tokens.
+To keep strangers from draining the free quotas, `/api/chat`, `/api/stt` and `/api/tts` are rate limited to 10 requests a minute per IP. The limit is keyed by a hash, so no IP is stored. Each request is also capped: audio at 15 s and 2 MB, questions at 500 characters, answers at 250 tokens.
+
+### When the free limits run out
+
+The live demo answers about **100 questions a day**, because Groq's free plan allows 100 requests a day for the answer model (a booking uses two). It refills gradually, about one request every 14 minutes.
+
+- **Daily limit:** the kiosk shows a calm "Daily free limit reached" card that says when more answers will be back, with a link to the demo video. It is a paused demo, not a broken one.
+- **Per-minute limit** (8,000 tokens a minute, about 3 plain answers or 2 bookings): a short wait on a 6-second-or-less retry, otherwise a "Per-minute free limit reached" card with a countdown; the mic comes back when it ends.
+- **Search:** Voyage allows 3 searches a minute without a card. Question embeddings are cached (a hash, never the question text), and on a 429 the kiosk answers with keyword search and says so.
+- A quiet line under the input shows "Free demo: N of 100 answers left today", read from Groq's own rate-limit headers (`GET /api/quota`), never estimated.
 
 ## Run it locally
 
