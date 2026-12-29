@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { embedQuery } from "@/lib/embed/provider";
 import { EmbedError } from "@/lib/embed/types";
+import { createAnswerCleaner } from "@/lib/answerText";
 import { detectLang, stripArabicDiacritics, type Lang } from "@/lib/lang";
 import {
   BUSY_ANSWER,
@@ -436,6 +437,13 @@ export async function POST(request: Request): Promise<Response> {
         const toolCtx = { supabase: getSupabase, signal };
         const toolCalls = log.tool_calls ?? [];
         let answered = "";
+        // Plain text for the screen, the log and the history: no markdown, and "【1】" becomes "[1]".
+        const cleaner = createAnswerCleaner();
+        const sendText = (text: string) => {
+          if (text === "") return "";
+          send("text", { text });
+          return text;
+        };
         let forceFinal = false;
         let bookingShown = false;
 
@@ -471,8 +479,7 @@ export async function POST(request: Request): Promise<Response> {
             })) {
               if (event.type === "text") {
                 log.first_token_ms ??= Math.round(performance.now() - llmStarted);
-                roundText += event.text;
-                send("text", { text: event.text });
+                roundText += sendText(cleaner.push(event.text));
               } else if (event.type === "tool_calls") {
                 calls = event.calls;
               } else if (event.type === "fallback") {
@@ -499,6 +506,7 @@ export async function POST(request: Request): Promise<Response> {
             }
             throw err;
           }
+          roundText += sendText(cleaner.flush());
           answered += roundText;
           if (final || calls.length === 0) break;
 

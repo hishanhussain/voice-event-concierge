@@ -779,3 +779,22 @@ describe("POST /api/chat inside the free limits", () => {
     expect(last.find((p) => p.n === 4)).toMatchObject({ file: "exhibitors.csv", ref: "E14" });
   });
 });
+
+describe("answer text is plain", () => {
+  it("strips markdown split across pieces and turns 【1】 into [1] before it is sent", async () => {
+    mocks.llm = fakeLlm([
+      { type: "text", text: "Lunch is at the Food Court, Hall B 【" },
+      { type: "text", text: "1†L2-L4】. Tap *" },
+      { type: "text", text: "*Confirm*" },
+      { type: "text", text: "* or say `yes`." },
+      { type: "final", inputTokens: 900, outputTokens: 30 },
+    ]);
+    const events = await ask({ question: "Where is lunch on day 1?" });
+    const texts = events.filter((e) => e.event === "text").map((e) => e.data.text as string);
+    const answer = texts.join("");
+    expect(answer).toBe("Lunch is at the Food Court, Hall B [1]. Tap Confirm or say yes.");
+    // No piece shows a marker half-sent.
+    for (const t of texts) expect(t).not.toMatch(/[*`【】]/);
+    expect(citedNumbers(answer)).toEqual([1]);
+  });
+});
