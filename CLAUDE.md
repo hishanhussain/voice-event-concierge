@@ -111,7 +111,7 @@ Row Level Security is on for every table with no public policies; only the serve
 - TypeScript strict, no `any`. Server-only code imports `server-only`.
 - API keys are read only on the server. Nothing secret gets a `NEXT_PUBLIC_` prefix.
 - Every route validates its body with zod and returns `{ error }` with a proper status on failure.
-- Caps: audio clip at most 15 s and 2 MB; text question at most 500 characters; answer at most 250 output tokens; rate limit 10 requests per minute per IP on `/api/chat`, `/api/stt` and `/api/tts`.
+- Caps: audio clip at most 15 s and 2 MB; text question at most 500 characters; answer at most 400 output tokens; rate limit 10 requests per minute per IP on `/api/chat`, `/api/stt` and `/api/tts`.
 - The answer always comes back in the language of the question. Arabic UI uses `dir="rtl"`; mixed text uses `dir="auto"` per message.
 - Citations use `[1]`, `[2]` markers that map to the passages sent to the model, in order. The UI turns them into source cards.
 - The "I don't know" rule: if the passages do not contain the answer, the model says so in the visitor's language and points to the Help Desk in the Entrance 1 lobby. It never guesses times, prices, names or rooms.
