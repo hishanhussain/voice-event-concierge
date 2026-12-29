@@ -86,7 +86,7 @@ The whole project runs at $0: no card on any account. Every provider call goes t
 | Hosting | Vercel Hobby (Next.js) | 1M function calls a month | Cloudflare Workers |
 | CI | GitHub Actions (public repo) | free | none needed |
 
-To keep strangers from draining the free quotas, `/api/chat`, `/api/stt` and `/api/tts` are rate limited to 10 requests a minute per IP. The limit is keyed by a hash, so no IP is stored. Each request is also capped: audio at 15 s and 2 MB, questions at 500 characters, answers at 250 tokens.
+To keep strangers from draining the free quotas, `/api/chat`, `/api/stt` and `/api/tts` are rate limited to 10 requests a minute per IP. The limit is keyed by a hash, so no IP is stored. Each request is also capped: audio at 15 s and 2 MB, questions at 500 characters, answers at 400 tokens.
 
 ### When the free limits run out
 
