@@ -110,6 +110,19 @@ def test_before_after_warns_on_different_case_sets_and_handles_no_baseline():
     assert "--set-baseline" in "\n".join(before_after_lines(None, ("a.json", results())))
 
 
+def test_after_is_the_latest_full_run_with_the_baselines_search(tmp_path: Path):
+    base = results(cases=[case("en-01", False), case("en-02", False)])
+    hybrid = results(cases=[case("en-01", True), case("en-02", False)])
+    vector = results(search="vector", cases=[case("en-01", True), case("en-02", True)])
+    write(tmp_path, "2026-12-23-0226-groq-hybrid.json", base)
+    write(tmp_path, "2026-12-30-1450-groq-hybrid.json", hybrid)
+    write(tmp_path, "2026-12-30-1600-groq-hybrid-ids.json", results(ids="en-02", cases=[case("en-02", True)]))  # never the after
+    write(tmp_path, "2026-12-31-1139-groq-vector.json", vector)
+    md = render(vector, tmp_path, "2026-12-31-1139-groq-vector.json", baseline=("2026-12-23-0226-groq-hybrid.json", base), kiosk=None)
+    assert "| Metric | Before (`2026-12-23-0226-groq-hybrid.json`) | After (`2026-12-30-1450-groq-hybrid.json`) |" in md
+    assert "Now correct: en-01. Now incorrect: none." in md
+
+
 def test_render_includes_new_sections(tmp_path: Path):
     r = results()
     write(tmp_path, "r.json", r)

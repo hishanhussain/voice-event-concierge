@@ -121,6 +121,27 @@ def comparison_lines(results_dir: Path) -> list[str]:
     return lines + [""]
 
 
+def same_config_after(
+    baseline: tuple[str, dict[str, Any]] | None,
+    current: tuple[str, dict[str, Any]],
+    results_dir: Path,
+) -> tuple[str, dict[str, Any]]:
+    """The "after" of before/after: the latest full run with the baseline's
+    provider and search, so a vector-only run is never compared with a hybrid
+    baseline. Falls back to the current run when there is no such run."""
+    if baseline is None:
+        return current
+    want = (baseline[1]["run"].get("provider"), baseline[1]["run"].get("search"))
+    match = None
+    for name, r in load_runs(results_dir):
+        run = r["run"]
+        if mode_of(run) == "full" and (run.get("provider"), run.get("search")) == want:
+            match = (name, r)
+    if (current[1]["run"].get("provider"), current[1]["run"].get("search")) == want:
+        return current
+    return match or current
+
+
 def before_after_lines(baseline: tuple[str, dict[str, Any]] | None, current: tuple[str, dict[str, Any]]) -> list[str]:
     lines = ["## Before and after", ""]
     if baseline is None:
@@ -252,7 +273,7 @@ def render(
     if not m["wer"]:
         lines += ["", "Speech WER: no clips in `eval/audio/` yet (see `eval/audio/transcripts.jsonl`)."]
 
-    lines += [""] + before_after_lines(baseline, (results_name, results))
+    lines += [""] + before_after_lines(baseline, same_config_after(baseline, (results_name, results), results_dir))
     lines += comparison_lines(results_dir)
     lines += latency_lines(m, kiosk)
 
