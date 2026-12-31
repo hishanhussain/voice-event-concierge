@@ -75,7 +75,7 @@ Haiku 5.5 columns need Anthropic credit, which this account does not have (CLAUD
 | Total, server | 1,526 ms | 3,307 ms | 1,444 ms | 2,425 ms | 39 |
 | First spoken word | not measured | not measured | 2,740 ms | 3,994 ms | 22 |
 
-Kiosk: 39 requests from the kiosk screen in the last 30 days (`request_log` rows with a speech or first-audio time; the eval sends neither), read 2026-12-30T15:20:23+04:00. First spoken word is from the question being sent to the first word of the answer playing.
+Kiosk: 39 requests from the kiosk screen in the last 30 days (`request_log` rows with a speech or first-audio time; the eval sends neither), read 2026-12-31T11:38:51+04:00. First spoken word is from the question being sent to the first word of the answer playing.
 Eval: server stages from the `done` event, speech to text from `/api/stt` on the clips in `eval/audio/`. At the eval client, first answer text 1,414 ms median, 3,132 ms p95.
 
 ## Answer accuracy by group
@@ -213,3 +213,4 @@ Counted over the 39 answers that used the LLM. The Haiku row reuses the Groq tok
 | 2026-12-29-1407-groq-hybrid-ids.json | ids | groq / hybrid | 7 | 71% | 100% | n/a | 0% | 80% | n/a |
 | 2026-12-29-1414-groq-hybrid-ids.json | ids | groq / hybrid | 2 | 50% | 100% | n/a | 0% | 50% | n/a |
 | 2026-12-30-1450-groq-hybrid.json | full | groq / hybrid | 40 | 85% | 100% | 100% | 0% | 86% | 67% |
+| 2026-12-31-1135-groq-hybrid-ids.json | ids | groq / hybrid | 4 | 100% | 100% | n/a | 0% | 100% | 100% |

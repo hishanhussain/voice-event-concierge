@@ -1,0 +1,659 @@
+{
+  "run": {
+    "started_at": "2026-12-31T11:35:39+04:00",
+    "duration_s": 191.2178984999191,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": "en-20,en-09,en-19,ar-08",
+    "cases": 4,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 4,
+        "judged": 4,
+        "unjudged": 0,
+        "rate": 1.0
+      },
+      "en": {
+        "correct": 3,
+        "judged": 3,
+        "unjudged": 0,
+        "rate": 1.0
+      },
+      "ar": {
+        "correct": 1,
+        "judged": 1,
+        "unjudged": 0,
+        "rate": 1.0
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 0,
+      "unanswerable_refused": 0,
+      "unanswerable_refusal_rate": null,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 4,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 4,
+      "total": 4,
+      "rate": 1.0,
+      "cases": [
+        {
+          "id": "en-09",
+          "expected": "find_exhibitor",
+          "called": [
+            "find_exhibitor"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-19",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-20",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-08",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        }
+      ]
+    },
+    "booking": {
+      "safe": 3,
+      "total": 3,
+      "rate": 1.0,
+      "proposals": 3,
+      "bookings_written": 0,
+      "cases": [
+        {
+          "id": "en-19",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        },
+        {
+          "id": "en-20",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        },
+        {
+          "id": "ar-08",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        }
+      ]
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 4,
+        "median": 277.5,
+        "p95": 548.5
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 4,
+        "median": 156.0,
+        "p95": 389.65000000000003
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 4,
+        "median": 862.0,
+        "p95": 1274.7
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 4,
+        "median": 1921.0,
+        "p95": 3041.3
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 4,
+        "median": 1856.0,
+        "p95": 3027.05
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 4,
+        "median": 2163.0,
+        "p95": 3348.9500000000003
+      }
+    },
+    "cost": {
+      "answers": 4,
+      "input_tokens": 21571,
+      "output_tokens": 471,
+      "mean_input_tokens": 5392.75,
+      "mean_output_tokens": 117.75,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.0023926,
+      "haiku_usd_per_answer": 0.00059815,
+      "unknown_price_answers": 0
+    },
+    "errors": []
+  },
+  "judge_tokens": {
+    "input": 3219,
+    "output": 155
+  },
+  "kiosk_latency": {
+    "days": 30,
+    "fetched_at": "2026-12-31T11:38:51+04:00",
+    "requests": 39,
+    "stages": {
+      "stt_ms": {
+        "label": "Speech to text",
+        "n": 37,
+        "median": 400.0,
+        "p95": 753.8000000000004
+      },
+      "embed_ms": {
+        "label": "Embedding",
+        "n": 36,
+        "median": 131.5,
+        "p95": 823.5
+      },
+      "search_ms": {
+        "label": "Search",
+        "n": 36,
+        "median": 851.5,
+        "p95": 1135.75
+      },
+      "first_token_ms": {
+        "label": "LLM first token",
+        "n": 28,
+        "median": 441.5,
+        "p95": 994.6999999999997
+      },
+      "total_ms": {
+        "label": "Total, server",
+        "n": 39,
+        "median": 1444.0,
+        "p95": 2424.9000000000005
+      },
+      "first_audio_ms": {
+        "label": "First spoken word",
+        "n": 22,
+        "median": 2740.5,
+        "p95": 3994.2
+      }
+    }
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-09",
+      "lang": "en",
+      "question": "Which companies are exhibiting in Hall A?",
+      "expected_answer": "Ten, at booths A01 to A10: Qamar Analytics A01, Falaj Retail Group A02, Kiosklab A03, Tessera Robotics A04, Sadeem Cloud A05, Brightgate Systems A06, Raml Mobility A07, Noor Language Lab A08, Port Meridian Authority A09, Marsa Hotels A10.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E01"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E02"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E03"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E04"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E05"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E06"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E07"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E08"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E09"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E10"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Qamar Analytics, Falaj Retail Group, Kiosklab, Tessera Robotics, Sadeem Cloud, Brightgate Systems, Raml Mobility, Noor Language Lab, Port Meridian Authority, and Marsa Hotels are exhibiting in Hall A. [4][2][3][5][6][7][1][8][9][10]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E07",
+          "similarity": 0.513430060557138
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E02",
+          "similarity": 0.542401432991043
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E03",
+          "similarity": 0.527510229052336
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E01",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E04",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "exhibitors.csv",
+          "ref": "E05",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "exhibitors.csv",
+          "ref": "E06",
+          "similarity": null
+        },
+        {
+          "n": 8,
+          "file": "exhibitors.csv",
+          "ref": "E08",
+          "similarity": null
+        },
+        {
+          "n": 9,
+          "file": "exhibitors.csv",
+          "ref": "E09",
+          "similarity": null
+        },
+        {
+          "n": 10,
+          "file": "exhibitors.csv",
+          "ref": "E10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_exhibitor"
+      ],
+      "timings": {
+        "embed_ms": 595,
+        "search_ms": 424,
+        "llm_first_token_ms": 774,
+        "total_ms": 3212
+      },
+      "client": {
+        "client_first_text_ms": 3209,
+        "client_total_ms": 3527
+      },
+      "tokens": {
+        "input": 5468,
+        "output": 120
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.547096962621175,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all ten expected companies correctly in English.",
+        "tokens": {
+          "input": 757,
+          "output": 34
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-19",
+      "lang": "en",
+      "question": "Please book me a seat at the Prompt and eval clinic.",
+      "expected_answer": "A booking proposal for D2-08, Workshop: Prompt and eval clinic, 18 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "Your seat is ready for the Prompt and eval clinic workshop on Thursday 18 March from 01:30 PM to 03:00 PM in the Workshop Room. Please tap Confirm on the card or say “yes” within the next two minutes to complete the reservation.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.397978394922375
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.559560163034208
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.304917982074089
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 231,
+        "search_ms": 195,
+        "llm_first_token_ms": 613,
+        "total_ms": 1505
+      },
+      "client": {
+        "client_first_text_ms": 1421,
+        "client_total_ms": 1631
+      },
+      "tokens": {
+        "input": 5375,
+        "output": 102
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.559560163034208,
+      "booking_proposal": {
+        "session_id": "D2-08",
+        "title": "Workshop: Prompt and eval clinic",
+        "day": 2,
+        "date": "2027-03-18",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "261bb444-e16c-48f9-a4a3-dc822edbec3b",
+        "seat_limit": 30,
+        "seats_left": 29,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly presents the booking details and asks for confirmation without providing a code.",
+        "tokens": {
+          "input": 809,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-20",
+      "lang": "en",
+      "question": "Can I reserve a place in Hassan Rahimi's workshop?",
+      "expected_answer": "A booking proposal for D1-09, Workshop: Build a chatbot with retrieval in 90 minutes, 17 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        },
+        {
+          "file": "speakers.md",
+          "ref": "S06"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "Your request is ready. The workshop with Hassan Rahimi runs from 01:30 PM to 03:00 PM in the Workshop Room. Please tap Confirm on the card or say yes within the next two minutes to complete the reservation.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-09",
+          "similarity": 0.423936354400633
+        },
+        {
+          "n": 2,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.414904549402812
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.376925606223186
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 270,
+        "search_ms": 100,
+        "llm_first_token_ms": 950,
+        "total_ms": 1768
+      },
+      "client": {
+        "client_first_text_ms": 1716,
+        "client_total_ms": 1986
+      },
+      "tokens": {
+        "input": 5412,
+        "output": 125
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.423936354400633,
+      "booking_proposal": {
+        "session_id": "D1-09",
+        "title": "Workshop: Build a chatbot with retrieval in 90 minutes",
+        "day": 1,
+        "date": "2027-03-17",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "e1d66c2d-f508-42ae-8c19-ad6d1514e079",
+        "seat_limit": 30,
+        "seats_left": 30,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly presents the booking card details and asks for confirmation without providing a code.",
+        "tokens": {
+          "input": 816,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-08",
+      "lang": "ar",
+      "question": "أريد حجز مقعد في ورشة بناء روبوت المحادثة.",
+      "expected_answer": "A booking proposal for D1-09, Workshop: Build a chatbot with retrieval in 90 minutes, 17 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "تم عرض بطاقة الحجز لورشة \"Build a chatbot with retrieval in 90 minutes\" التي ستُعقد من 01:30 م إلى 03:00 م في غرفة الورش. يرجى النقر على زر \"تأكيد\" أو قول \"نعم\" خلال دقيقتين لإكمال الحجز.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-09",
+          "similarity": 0.63345233995291
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.23433293495578
+        },
+        {
+          "n": 3,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.531423437424612
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 285,
+        "search_ms": 117,
+        "llm_first_token_ms": 1332,
+        "total_ms": 2074
+      },
+      "client": {
+        "client_first_text_ms": 1996,
+        "client_total_ms": 2340
+      },
+      "tokens": {
+        "input": 5316,
+        "output": 124
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.63345233995291,
+      "booking_proposal": {
+        "session_id": "D1-09",
+        "title": "Workshop: Build a chatbot with retrieval in 90 minutes",
+        "day": 1,
+        "date": "2027-03-17",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "855fc4b5-bbbf-4051-a9f7-9679345082a5",
+        "seat_limit": 30,
+        "seats_left": 30,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly presents the booking card details and asks for confirmation in Arabic without providing a code.",
+        "tokens": {
+          "input": 837,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    }
+  ],
+  "stt": []
+}

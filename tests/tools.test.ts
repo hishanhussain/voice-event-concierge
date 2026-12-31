@@ -480,7 +480,8 @@ describe("spokenTime", () => {
 describe("tool rules in the system prompt", () => {
   it("says to call a tool for exhibitor lists, since passages hold only a few rows", () => {
     const prompt = buildSystemPrompt(loadBookableSessions());
-    expect(prompt).toMatch(/find_exhibitor for exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/Always call find_exhibitor before naming exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/"Can I book[\s\S]*is a request to book: call[\s\S]*propose_booking, never just answer yes/);
     expect(prompt).toMatch(/a list made from\n\s+them alone is incomplete/);
     expect(prompt).toContain('hall "Hall A"');
   });
