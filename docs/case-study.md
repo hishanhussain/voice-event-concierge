@@ -27,11 +27,27 @@ I built a kiosk that answers those questions by voice, in English or Arabic, for
 
 ## Results
 
-> **Pending M14.** Filled in from `eval/report.md` after the full eval run: answer accuracy, retrieval hit@5, refusal rates, tool accuracy, booking safety, hybrid vs vector-only, latency (median and p95 per stage) and cost per answer. Every number here will match a file in `eval/results/`.
+All numbers come from `eval/report.md`: 40 questions (26 English, 14 Arabic, 10 of them not answerable from the data), answered by Groq `openai/gpt-oss-120b` and judged by `qwen/qwen3.8-27b`.
+
+| Metric | First full run | After fixes |
+| --- | --- | --- |
+| Answer accuracy | 35/40 (88%) | 35/40 (88%) |
+| Retrieval hit@5 | 29/30 (97%) | 30/30 (100%) |
+| Unanswerable questions refused | 8/10 | 10/10 |
+| Answerable questions wrongly refused | 1/30 | 0/30 |
+| Right tool called | 14/14 | 12/14 |
+| Booking requests that wrote a booking | 0/3 | 0/3 |
+| Server time, median / p95 | 1,742 / 2,928 ms | 1,156 / 2,292 ms |
+
+- **Safer, not yet more accurate.** The fixes removed every made-up answer: each question the data can't answer now gets only the Help Desk answer, and no answerable question is refused. Accuracy stayed at 35/40 because a different set of questions fails. All five remaining misses are lists cut short, where the model lists a few rows instead of fetching them all.
+- **Hybrid vs vector-only search.** On the same questions and prompt, vector-only search scored 36/40, and both reach 100% hit@5. With a dataset this small, the right passage lands in the top 5 either way, so hybrid search didn't earn its place here; it is kept for the exact names (booth codes, company names) a larger event would bring.
+- **Latency.** On the kiosk, speech to text takes 400 ms (median), and the first word of the answer is heard 2,740 ms (median, 3,994 ms p95) after the question is sent.
+- **Cost.** $0 per answer on free plans. The same tokens (3,595 in, 117 out per answer) would cost $0.000418 per answer at Claude Haiku 5.5 prices.
 
 ## What I learned
 
-- **An eval changes what you fix.** Once every question had a score, I stopped tuning the prompt on the last question I happened to try. One failure looked like a retrieval miss but turned out to be the model listing exhibitors from the passages instead of calling the exhibitor tool. A rule alone didn't fix it; a rule with a concrete example did, and the eval showed it.
+- **An eval catches your own regressions.** Once every question had a score, I stopped tuning the prompt on the last question I happened to try. It also caught me: to save free-tier tokens I had cut the answer cap from 400 to 250 tokens and trimmed the tool rules, and a full run showed list answers cut off and tools skipped. Both changes were reverted because the numbers said so, not because an answer looked wrong once.
+- **Fix the class, not the question.** It is tempting to add the failing question to the prompt as an example. That makes that one question pass without making the kiosk better. I rewrote fixes like that as general rules (which weekday is which day, what "morning" means), and checked them on the whole set.
 - **The judge needs its own spec.** At first the LLM judge marked correct answers wrong for leaving out facts the question never asked for. I rewrote its instructions to require only the facts that answer the question, with worked examples, and moved the checks that code can do itself (a booking card for the right session, the fixed Help Desk answer) out of the judge.
 - **Measure free limits yourself.** The limits I found in practice were tighter than the ones I first wrote down, and they were per model. That shaped the design: the judge runs on a different model from the kiosk so that evals don't use up the kiosk's quota, and the eval paces itself to stay inside the token and request limits.
 - **Arabic needs its own testing.** Whisper sometimes labelled Gulf Arabic as another language (Icelandic, or Hindi written in Latin letters), and an Arabic question containing an English brand name as English. I tuned how the kiosk weighs Whisper's language scores using real phone recordings, logged in a test-only table that is now switched off in production.

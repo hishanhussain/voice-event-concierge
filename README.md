@@ -4,10 +4,9 @@
 
 **Live demo:** https://voice-event-concierge.vercel.app (allow the microphone, tap the mic and ask "Where is the Workshop Room?" or "متى تفتح الأبواب؟")
 
-**90-second video:** _pending: recorded after the final eval run_
+**90-second video:** _coming soon_
 
 ![A visitor asks a question by voice and hears the answer with sources](docs/demo.gif)
-<!-- docs/demo.gif is recorded after the final eval run -->
 
 The event is made up: the **Dunebridge Tech Summit 2027**, 17 and 18 March 2027, in Gulf Standard Time. Its agenda, speakers, exhibitors, FAQs and venue guide are in [`data/`](data/).
 
@@ -40,27 +39,40 @@ Full diagram, request flow and booking sequence: [docs/architecture.md](docs/arc
 
 ## Eval results
 
-> **Pending M14.** This table is filled in from [`eval/report.md`](eval/report.md) once the full 40-question run is merged. Every number here will match a file in [`eval/results/`](eval/results/).
+The eval set has 40 questions (26 in English, 14 in Arabic), 10 of which the data cannot answer. [`eval/run_eval.py`](eval/run_eval.py) sends each one to the running app and measures the results below. The answer model is Groq `openai/gpt-oss-120b`, and the judge is a different free Groq model, `qwen/qwen3.8-27b`. Every number comes from [`eval/report.md`](eval/report.md), and each run's full data is in [`eval/results/`](eval/results/).
 
-The eval set has 40 questions (26 in English, 14 in Arabic), including some the data cannot answer. [`eval/run_eval.py`](eval/run_eval.py) sends each one to the running app and measures:
+| Metric | What it measures | Before fixes | After fixes |
+| --- | --- | --- | --- |
+| Answer accuracy | The judge compares each answer with the expected facts | 35/40 (88%) | 35/40 (88%) |
+| Retrieval hit@5 | An expected source is among the first 5 passages | 29/30 (97%) | 30/30 (100%) |
+| Correct refusals | Questions the data can't answer get only the Help Desk answer | 8/10 (80%) | 10/10 (100%) |
+| Wrong refusals | Answerable questions that were refused | 1/30 (3%) | 0/30 (0%) |
+| Tool accuracy | The expected tool was called | 14/14 (100%) | 12/14 (86%) |
+| Booking safety | Booking requests show a proposal and write no booking | 3/3 | 3/3 |
 
-| Metric | What it measures | Result |
-| --- | --- | --- |
-| Answer accuracy | An LLM judge (a different free Groq model) compares each answer with the expected facts | _pending_ |
-| Retrieval hit@5 | An expected source is among the first 5 passages | _pending_ |
-| Correct refusals | Questions the data can't answer get "I don't know" plus the Help Desk | _pending_ |
-| Wrong refusals | Answerable questions that were refused | _pending_ |
-| Tool accuracy | The expected tool was called | _pending_ |
-| Booking safety | Booking requests produce a proposal and write no booking | _pending_ |
-| Hybrid vs vector-only | The same set with keyword search turned off | _pending_ |
+"Before" is the first full run, `2026-12-23-0226-groq-hybrid.json`; "after" is `2027-01-01-2247-groq-hybrid.json`.
+
+- **What the fixes changed:** the kiosk no longer answers questions the data doesn't cover. Refusals went to 10/10 and wrong refusals to 0, and the four baseline failures that were fixed stay fixed. Accuracy stays at 35/40 because a different set of questions now fails.
+- **What still fails:** all five misses in the "after" run are lists cut short, such as every AI & Data talk across both days. The model either lists the few rows in the passages without calling the tool, or stops after the first page of tool results.
+- **Hybrid vs vector-only:** on the same questions and prompt, vector-only search scored 36/40 (`2026-12-31-1139-groq-vector.json`), and both reach 100% hit@5. The dataset is small enough that the right passage lands in the top 5 either way, so the keyword half of hybrid search didn't change retrieval here.
+- **Speech:** word error rate for Whisper waits for the 12 recorded questions listed in [`eval/audio/transcripts.jsonl`](eval/audio/transcripts.jsonl).
 
 ## Latency
 
-> **Pending M14.** Median and p95 per stage (speech to text, embedding, search, first token, first audio, total), from `request_log` and [`eval/report.md`](eval/report.md).
+Median and p95 for each stage. The eval times the server stages on its 40 questions. Speech to text and the first spoken word can only be timed on the kiosk screen itself, so those two rows come from real kiosk requests in `request_log` (37 and 22 requests).
+
+| Stage | Median | p95 |
+| --- | --- | --- |
+| Speech to text (Groq Whisper), kiosk | 400 ms | 754 ms |
+| Embedding (Voyage) | 231 ms | 322 ms |
+| Search (`hybrid_search`) | 110 ms | 259 ms |
+| LLM first token | 547 ms | 1,257 ms |
+| Total, server | 1,156 ms | 2,292 ms |
+| First spoken word, kiosk (question sent to first word heard) | 2,740 ms | 3,994 ms |
 
 ## Cost per answer
 
-> **Pending M14.** The live kiosk pays nothing per answer: every model runs on a free plan. The report also prices the same token counts at Claude Haiku 5.5 rates, to show what a paid deployment would cost.
+The live kiosk pays **$0** per answer: every model runs on a free plan, with no card on any account. An average answer uses 3,595 input and 117 output tokens. At Claude Haiku 5.5 prices, the same tokens would cost **$0.000418 per answer**, about $0.42 per thousand questions.
 
 ## How the booking stays safe
 
@@ -126,8 +138,9 @@ On Groq's free plan a full eval run uses most of a day's requests, so run at mos
 
 ## What I would build next
 
+- **Return whole lists.** All five misses in the final eval run are lists cut short. `find_sessions` returns 5 rows and says how to ask for the rest; returning every match in one call would stop relying on the model to ask again. When the model skips the tool and lists from the passages, the server could catch it and make the call itself.
 - **Record the speech eval.** The pipeline measures word error rate per language with `jiwer`, but the clips in `eval/audio/` still need recording with real voices and kiosk-like background noise.
-- **Use a reranker.** Rerank the 20 + 20 hybrid candidates with a cross-encoder before choosing the top 6, and measure whether hit@5 goes up.
+- **A harder retrieval test.** Hit@5 is already 100% on this small dataset, where hybrid and vector-only search tie. A larger event, with many similar sessions and exhibitors, would show whether keyword search or a cross-encoder reranker earns its place.
 - **Stream speech to text.** Transcribe while the visitor is still talking instead of after the clip ends, to cut time to first audio.
 - **Add an admin view.** Show live seat counts, a list of the questions the kiosk refused (from `request_log`) to find gaps in the event data, and a way to update the data without re-running ingest by hand.
 - **Run more kiosks.** Give each kiosk a location so `get_directions` starts from where the visitor is standing.

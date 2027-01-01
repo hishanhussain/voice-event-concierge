@@ -26,7 +26,7 @@ export const CAPTIONS = {
   "en-yes": "The seat is booked only after the visitor says yes",
   "en-hotel": "Not in the event data → it says so and points to the Help Desk",
   "ar-doors": "Arabic: right-to-left screen, answer spoken in Arabic",
-  eval: "Measured on a 40-question eval set",
+  eval: "40-question eval: 35/40 correct, 10/10 refusals, $0 per answer",
   end: "",
 } as const;
 
