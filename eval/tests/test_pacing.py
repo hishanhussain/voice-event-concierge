@@ -45,3 +45,32 @@ def test_first_call_never_waits():
     p, c = make()
     p.before_chat(50_000)
     assert c.slept == []
+
+
+import pytest  # noqa: E402
+
+from pacing import DailyLimit, limit_retry_wait  # noqa: E402
+
+
+def test_plain_answers_are_scored():
+    assert limit_retry_wait(None) is None
+    assert limit_retry_wait({"answer_kind": "llm"}) is None
+    assert limit_retry_wait({"answer_kind": "help_desk"}) is None
+    assert limit_retry_wait({"answer_kind": "llm_fallback"}) is None
+
+
+def test_minute_limit_waits_for_groqs_reset():
+    done = {"answer_kind": "minute_limit", "notice": {"scope": "minute", "reset_seconds": 13}}
+    assert limit_retry_wait(done) == 15.0
+    assert limit_retry_wait({"answer_kind": "minute_limit"}) == 65.0
+
+
+def test_busy_waits_a_minute():
+    assert limit_retry_wait({"answer_kind": "busy"}) == 65.0
+
+
+def test_daily_limit_stops_the_run():
+    with pytest.raises(DailyLimit) as err:
+        limit_retry_wait({"answer_kind": "daily_limit", "notice": {"reset_seconds": 840}})
+    assert err.value.reset_seconds == 840
+    assert "about 14 min" in str(err.value)

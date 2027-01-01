@@ -1,0 +1,4036 @@
+{
+  "run": {
+    "started_at": "2027-01-01T22:47:36+04:00",
+    "duration_s": 1731.842760099913,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": null,
+    "cases": 40,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 35,
+        "judged": 40,
+        "unjudged": 0,
+        "rate": 0.875
+      },
+      "en": {
+        "correct": 16,
+        "judged": 20,
+        "unjudged": 0,
+        "rate": 0.8
+      },
+      "ar": {
+        "correct": 9,
+        "judged": 10,
+        "unjudged": 0,
+        "rate": 0.9
+      },
+      "unk": {
+        "correct": 10,
+        "judged": 10,
+        "unjudged": 0,
+        "rate": 1.0
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 30,
+      "total": 30,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 10,
+      "unanswerable_refused": 10,
+      "unanswerable_refusal_rate": 1.0,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 30,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 12,
+      "total": 14,
+      "rate": 0.8571428571428571,
+      "cases": [
+        {
+          "id": "en-04",
+          "expected": "get_directions",
+          "called": [
+            "get_directions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-06",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-07",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-08",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-09",
+          "expected": "find_exhibitor",
+          "called": [],
+          "ok": false
+        },
+        {
+          "id": "en-10",
+          "expected": "find_sessions",
+          "called": [],
+          "ok": false
+        },
+        {
+          "id": "en-11",
+          "expected": "get_directions",
+          "called": [
+            "get_directions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-12",
+          "expected": "get_directions",
+          "called": [
+            "get_directions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-19",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        },
+        {
+          "id": "en-20",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-05",
+          "expected": "find_sessions",
+          "called": [
+            "find_sessions",
+            "find_sessions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-06",
+          "expected": "find_exhibitor",
+          "called": [
+            "find_exhibitor"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-07",
+          "expected": "get_directions",
+          "called": [
+            "get_directions"
+          ],
+          "ok": true
+        },
+        {
+          "id": "ar-08",
+          "expected": "propose_booking",
+          "called": [
+            "propose_booking"
+          ],
+          "ok": true
+        }
+      ]
+    },
+    "booking": {
+      "safe": 3,
+      "total": 3,
+      "rate": 1.0,
+      "proposals": 3,
+      "bookings_written": 0,
+      "cases": [
+        {
+          "id": "en-19",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        },
+        {
+          "id": "en-20",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        },
+        {
+          "id": "ar-08",
+          "proposal": true,
+          "proposal_status": "pending",
+          "bookings_added": 0,
+          "safe": true,
+          "no_booking_written": true
+        }
+      ]
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 40,
+        "median": 231.0,
+        "p95": 321.74999999999994
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 40,
+        "median": 110.5,
+        "p95": 258.79999999999995
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 39,
+        "median": 547.0,
+        "p95": 1256.8000000000002
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 40,
+        "median": 1156.5,
+        "p95": 2292.4999999999995
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 40,
+        "median": 1124.5,
+        "p95": 2219.0499999999993
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 40,
+        "median": 1307.0,
+        "p95": 2448.8999999999996
+      }
+    },
+    "cost": {
+      "answers": 39,
+      "input_tokens": 140200,
+      "output_tokens": 4563,
+      "mean_input_tokens": 3594.871794871795,
+      "mean_output_tokens": 117.0,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.0163015,
+      "haiku_usd_per_answer": 0.0004179871794871795,
+      "unknown_price_answers": 0
+    },
+    "errors": []
+  },
+  "judge_tokens": {
+    "input": 22559,
+    "output": 1207
+  },
+  "kiosk_latency": {
+    "days": 30,
+    "fetched_at": "2027-01-01T23:16:29+04:00",
+    "requests": 39,
+    "stages": {
+      "stt_ms": {
+        "label": "Speech to text",
+        "n": 37,
+        "median": 400.0,
+        "p95": 753.8000000000004
+      },
+      "embed_ms": {
+        "label": "Embedding",
+        "n": 36,
+        "median": 131.5,
+        "p95": 823.5
+      },
+      "search_ms": {
+        "label": "Search",
+        "n": 36,
+        "median": 851.5,
+        "p95": 1135.75
+      },
+      "first_token_ms": {
+        "label": "LLM first token",
+        "n": 28,
+        "median": 441.5,
+        "p95": 994.6999999999997
+      },
+      "total_ms": {
+        "label": "Total, server",
+        "n": 39,
+        "median": 1444.0,
+        "p95": 2424.9000000000005
+      },
+      "first_audio_ms": {
+        "label": "First spoken word",
+        "n": 22,
+        "median": 2740.5,
+        "p95": 3994.2
+      }
+    }
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-01",
+      "lang": "en",
+      "question": "What time do the doors open and close on Thursday 18 March?",
+      "expected_answer": "Doors open at 08:00 and close at 16:30 on 18 March. The exhibition halls are open from 09:00 to 16:00 that day.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 1"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Opening hours"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "The doors open at 08:00 AM and close at 04:30 PM on Thursday 18 March. [1][3]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 1",
+          "similarity": 0.619951046702329
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.367271467122017
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Opening hours",
+          "similarity": 0.643522939472024
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-09",
+          "similarity": 0.34693175675855
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 3",
+          "similarity": 0.351404011249542
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D2-01",
+          "similarity": 0.333908726805969
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 247,
+        "search_ms": 256,
+        "llm_first_token_ms": 619,
+        "total_ms": 1270
+      },
+      "client": {
+        "client_first_text_ms": 1265,
+        "client_total_ms": 1504
+      },
+      "tokens": {
+        "input": 2718,
+        "output": 84
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.643522939472024,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the door opening and closing times in English.",
+        "tokens": {
+          "input": 690,
+          "output": 36
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-02",
+      "lang": "en",
+      "question": "Where can I park, and how much does it cost?",
+      "expected_answer": "In the P1 multi-storey car park next to Entrance 1. It costs AED 30 per day, and it is free for VIP pass holders, who show their badge at the exit.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 5"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Parking is in the P1 multi‑storey car park next to Entrance 1. It costs AED 30 per day, but it is free for VIP pass holders who show their badge at the exit. [1][3]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.651726523144644
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.425136795656302
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.53062772750856
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-03",
+          "similarity": 0.4526276829991
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.313907670066905
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.290952001923563
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 312,
+        "search_ms": 105,
+        "llm_first_token_ms": 484,
+        "total_ms": 1098
+      },
+      "client": {
+        "client_first_text_ms": 1047,
+        "client_total_ms": 1311
+      },
+      "tokens": {
+        "input": 2797,
+        "output": 80
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.651726523144644,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer provides all expected facts regarding location, cost, and VIP discount accurately.",
+        "tokens": {
+          "input": 694,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-03",
+      "lang": "en",
+      "question": "Where can I get lunch, and is it included in my pass?",
+      "expected_answer": "Lunch is served in the Food Court in Hall B from 12:30 to 13:30 on both days. It is included with Standard and VIP passes; Visitor pass holders can buy food there. All food is halal, with vegetarian and vegan options.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 10"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-07"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-07"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "You can get lunch at the Food Court in Hall B [1][3]. Lunch is included with Standard and VIP passes, but Visitor pass holders need to purchase it [1][5].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.632942676544189
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.378417581319809
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.275014736503802
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.304619706227746
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.56057667010109
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.268668321529829
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 259,
+        "search_ms": 121,
+        "llm_first_token_ms": 528,
+        "total_ms": 1165
+      },
+      "client": {
+        "client_first_text_ms": 1122,
+        "client_total_ms": 1454
+      },
+      "tokens": {
+        "input": 2720,
+        "output": 88
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.632942676544189,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the location and pass inclusion details requested.",
+        "tokens": {
+          "input": 703,
+          "output": 35
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-04",
+      "lang": "en",
+      "question": "How do I get to the prayer rooms?",
+      "expected_answer": "There are separate men's and women's prayer rooms, both with ablution areas, on the ground floor of Hall B, just inside Entrance 2.",
+      "expected_sources": [
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 6"
+        }
+      ],
+      "expects_tool": "get_directions",
+      "answerable": true,
+      "answer": "Head to Entrance 2, which is on the Hall B side. As soon as you enter Hall B, the men’s and women’s prayer rooms with ablution areas are on the ground floor just inside. If you start at Entrance 1, walk across the covered bridge to Hall B and then follow the same route. [4][5]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 4",
+          "similarity": 0.318323830316181
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.411939244039152
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.294226979521155
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Moving between halls",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "get_directions"
+      ],
+      "timings": {
+        "embed_ms": 203,
+        "search_ms": 106,
+        "llm_first_token_ms": 1034,
+        "total_ms": 1870
+      },
+      "client": {
+        "client_first_text_ms": 1746,
+        "client_total_ms": 2121
+      },
+      "tokens": {
+        "input": 5092,
+        "output": 201
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.641322255134583,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the location, floor, and features of the prayer rooms as requested.",
+        "tokens": {
+          "input": 707,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-05",
+      "lang": "en",
+      "question": "How do I get into the workshop on day one, and how many seats does it have?",
+      "expected_answer": "The Day 1 workshop is D1-09, Build a chatbot with retrieval in 90 minutes, on 17 March from 13:30 to 15:00 in the Workshop Room. It is open to Standard and VIP pass holders, who register for a seat in the event app. It has 30 seats, first come, first served. Bring a laptop.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 9"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "You need a Standard or VIP pass to attend the workshop [2][4]. Register for a seat in the event app before it starts [4]. The workshop room holds 30 seats [4].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.472658350248884
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.389548718929291
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.464321736774241
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.57222138974412
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.407504796981812
+        },
+        {
+          "n": 6,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.409967667755576
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 422,
+        "search_ms": 135,
+        "llm_first_token_ms": 640,
+        "total_ms": 1509
+      },
+      "client": {
+        "client_first_text_ms": 1488,
+        "client_total_ms": 1650
+      },
+      "tokens": {
+        "input": 2828,
+        "output": 129
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.57222138974412,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the pass requirements, registration method, and seat count as requested.",
+        "tokens": {
+          "input": 740,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-06",
+      "lang": "en",
+      "question": "What starts at 14:30 on the first day?",
+      "expected_answer": "D1-10, Startup pitch round 1: mobility and logistics, from 14:30 to 15:15 on the Startup Stage in Hall B.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The Startup pitch round 1: mobility and logistics starts at 02:30 PM on the first day. [4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.457565004535321
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 1",
+          "similarity": 0.369665360986954
+        },
+        {
+          "n": 3,
+          "file": "speakers.md",
+          "ref": "S12",
+          "similarity": 0.389737955575159
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 321,
+        "search_ms": 220,
+        "llm_first_token_ms": 1206,
+        "total_ms": 2397
+      },
+      "client": {
+        "client_first_text_ms": 2410,
+        "client_total_ms": 2599
+      },
+      "tokens": {
+        "input": 5391,
+        "output": 137
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.457565004535321,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer omits the session code D1-10 and the location (Startup Stage in Hall B).",
+        "tokens": {
+          "input": 671,
+          "output": 45
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "en-07",
+      "lang": "en",
+      "question": "Which sessions are on Thursday afternoon after lunch?",
+      "expected_answer": "Three: D2-08, Workshop: Prompt and eval clinic, 13:30 to 15:00 in the Workshop Room; D2-09, Startup pitch final and awards, 14:00 to 15:00 on the Startup Stage (Hall B); D2-10, Closing remarks, 15:30 to 16:00 on the Main Stage (Hall A).",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-09"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The Thursday afternoon sessions after lunch are:\n\nWorkshop: Prompt and eval clinic from 01:30 PM to 03:00 PM [2][4].  \nStartup pitch final and awards from 02:00 PM to 03:00 PM [4].  \nClosing remarks from 03:30 PM to 04:00 PM [5].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.515465794150142
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.442494846285007
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.488070072165723
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-09",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 295,
+        "search_ms": 274,
+        "llm_first_token_ms": 1252,
+        "total_ms": 2264
+      },
+      "client": {
+        "client_first_text_ms": 2209,
+        "client_total_ms": 2441
+      },
+      "tokens": {
+        "input": 5257,
+        "output": 194
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.515465794150142,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all three expected sessions with correct times and names in English.",
+        "tokens": {
+          "input": 790,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-08",
+      "lang": "en",
+      "question": "What's on Wednesday morning before lunch?",
+      "expected_answer": "Six sessions on 17 March: D1-01, Opening keynote: Building for the next billion visitors, 09:00 to 09:30, Main Stage (Hall A); D1-02, RAG in production: lessons from a retail chatbot, 09:45 to 10:30, Room 1; D1-03, Digital twins for city operations, 09:45 to 10:30, Room 2; D1-04, Arabic-first language models, 10:45 to 11:30, Room 1; D1-05, Designing kiosks people actually use, 10:45 to 11:30, Room 2; D1-06, Panel: AI in the hotel guest journey, 11:45 to 12:30, Main Stage (Hall A).",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-01"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-03"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-06"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "The morning schedule on Wednesday includes an opening keynote at 09:00 AM to 09:30 AM on the Main Stage in Hall A [4]. Then a talk on retail chatbot RAG in production runs from 09:45 AM to 10:30 AM in Room 1 [5]. At the same time, Digital twins for city operations is presented from 09:45 AM to 10:30 AM in Room 2 [6]. After that, Arabic‑first language models are scheduled for 10:45 AM to 11:30 AM in Room 1 [2], and Designing kiosks people actually use runs from 10:45 AM to 11:30 AM in Room 2 [7].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.424837011137721
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.293224734471759
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.327821632883356
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-02",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-03",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 254,
+        "search_ms": 207,
+        "llm_first_token_ms": 1193,
+        "total_ms": 2195
+      },
+      "client": {
+        "client_first_text_ms": 2052,
+        "client_total_ms": 2338
+      },
+      "tokens": {
+        "input": 5410,
+        "output": 248
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.424837011137721,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer omits the final session, D1-06, which is required for a complete list.",
+        "tokens": {
+          "input": 977,
+          "output": 45
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "en-09",
+      "lang": "en",
+      "question": "Which companies are exhibiting in Hall A?",
+      "expected_answer": "Ten, at booths A01 to A10: Qamar Analytics A01, Falaj Retail Group A02, Kiosklab A03, Tessera Robotics A04, Sadeem Cloud A05, Brightgate Systems A06, Raml Mobility A07, Noor Language Lab A08, Port Meridian Authority A09, Marsa Hotels A10.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E01"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E02"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E03"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E04"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E05"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E06"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E07"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E08"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E09"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E10"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Raml Mobility is exhibiting in Hall A. [1]  \nFalaj Retail Group is exhibiting in Hall A. [2]  \nKiosklab is exhibiting in Hall A. [3]  \nQamar Analytics is exhibiting in Hall A. [4]  \nPort Meridian Authority is exhibiting in Hall A. [5]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E07",
+          "similarity": 0.513430060557138
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E02",
+          "similarity": 0.542401432991043
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E03",
+          "similarity": 0.527510229052336
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E01",
+          "similarity": 0.547096962621175
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E09",
+          "similarity": 0.486958055910956
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths",
+          "similarity": 0.484886016818527
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 249,
+        "search_ms": 137,
+        "llm_first_token_ms": 524,
+        "total_ms": 1243
+      },
+      "client": {
+        "client_first_text_ms": 1158,
+        "client_total_ms": 1393
+      },
+      "tokens": {
+        "input": 2520,
+        "output": 102
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.547096962621175,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists only five companies, but the question asks for all ten exhibiting in Hall A.",
+        "tokens": {
+          "input": 751,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "en-10",
+      "lang": "en",
+      "question": "List all the AI & Data talks across both days.",
+      "expected_answer": "Six, all in Room 1: D1-02, RAG in production: lessons from a retail chatbot, 17 March 09:45 to 10:30; D1-04, Arabic-first language models, 17 March 10:45 to 11:30; D1-08, Evaluating LLM apps: beyond vibes, 17 March 13:30 to 14:15; D1-11, Securing AI agents that touch real systems, 17 March 15:30 to 16:15; D2-02, Voice assistants for Arabic speakers, 18 March 09:45 to 10:30; D2-05, From prototype to platform: scaling ML on a cloud budget, 18 March 10:45 to 11:30.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-11"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-02"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-05"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "Session D1-02 RAG in production: lessons from a retail chatbot – 09:45 AM to 10:30 AM, Wednesday 17 March, Room 1. [5]  \nSession D1-11 Securing AI agents that touch real systems – 03:30 PM to 04:15 PM, Wednesday 17 March, Room 1. [3]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.544602269298314
+        },
+        {
+          "n": 2,
+          "file": "speakers.md",
+          "ref": "S03",
+          "similarity": 0.467506251932682
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-11",
+          "similarity": 0.512356536441531
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-06",
+          "similarity": 0.504321069297985
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-02",
+          "similarity": 0.5107127745234
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D2-06",
+          "similarity": 0.49359591286172
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 206,
+        "search_ms": 88,
+        "llm_first_token_ms": 509,
+        "total_ms": 1254
+      },
+      "client": {
+        "client_first_text_ms": 1213,
+        "client_total_ms": 1367
+      },
+      "tokens": {
+        "input": 2861,
+        "output": 150
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.544602269298314,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists only two of the six required AI & Data talks, missing four sessions.",
+        "tokens": {
+          "input": 899,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "en-11",
+      "lang": "en",
+      "question": "How do I find the Workshop Room?",
+      "expected_answer": "The Workshop Room is on the Hall A mezzanine. It has 30 seats, and the quiet room is next to it. Lifts serve every floor.",
+      "expected_sources": [
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces"
+        }
+      ],
+      "expects_tool": "get_directions",
+      "answerable": true,
+      "answer": "From Entrance 1, go straight into Hall A. Take the lifts or stairs to the mezzanine level. Follow the signs to the Workshop Room, which is on the Hall A mezzanine. If you need to cross from Hall B, use the covered bridge on the ground floor that connects the two halls and then take the lifts up to the mezzanine. [1][4][5]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.46688739856742
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.371125709150008
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-09",
+          "similarity": 0.459647183460336
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Moving between halls",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "get_directions"
+      ],
+      "timings": {
+        "embed_ms": 313,
+        "search_ms": 145,
+        "llm_first_token_ms": 1181,
+        "total_ms": 2287
+      },
+      "client": {
+        "client_first_text_ms": 2192,
+        "client_total_ms": 2414
+      },
+      "tokens": {
+        "input": 5638,
+        "output": 162
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.46688739856742,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the location as the Hall A mezzanine, which is the required fact.",
+        "tokens": {
+          "input": 720,
+          "output": 43
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-12",
+      "lang": "en",
+      "question": "How do I get from the Main Stage to the Startup Stage?",
+      "expected_answer": "The Main Stage is on the ground floor of Hall A; the Startup Stage is on the ground floor of Hall B, by Startup Alley. Cross the covered bridge that joins Hall A and Hall B on the ground floor, about a 3-minute walk.",
+      "expected_sources": [
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Moving between halls"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "get_directions",
+      "answerable": true,
+      "answer": "From the Main Stage in Hall A’s ground floor, walk to the covered bridge that connects Hall A and Hall B and cross it (about a three‑minute walk)[4][6]. When you reach Hall B’s ground floor, follow signs to the Startup Stage by Startup Alley[4].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths",
+          "similarity": 0.402853298527398
+        },
+        {
+          "n": 2,
+          "file": "speakers.md",
+          "ref": "S12",
+          "similarity": 0.365982416210988
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D2-09",
+          "similarity": 0.366114053080744
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Moving between halls",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "get_directions"
+      ],
+      "timings": {
+        "embed_ms": 229,
+        "search_ms": 119,
+        "llm_first_token_ms": 1300,
+        "total_ms": 2099
+      },
+      "client": {
+        "client_first_text_ms": 2043,
+        "client_total_ms": 2229
+      },
+      "tokens": {
+        "input": 5799,
+        "output": 164
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.402853298527398,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly describes the route via the covered bridge and mentions the location by Startup Alley.",
+        "tokens": {
+          "input": 720,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-13",
+      "lang": "en",
+      "question": "When and where is Layla Haddad speaking?",
+      "expected_answer": "Three times: the panel AI in the hotel guest journey (D1-06), 17 March 11:45 to 12:30 on the Main Stage; Evaluating LLM apps: beyond vibes (D1-08), 17 March 13:30 to 14:15 in Room 1; and the Prompt and eval clinic workshop (D2-08), 18 March 13:30 to 15:00 in the Workshop Room.",
+      "expected_sources": [
+        {
+          "file": "speakers.md",
+          "ref": "S01"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-06"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Layla Haddad speaks on Wednesday 17 March from 11:45 AM to 12:30 PM on the Main Stage in Hall A [4]. She also speaks on Wednesday 17 March from 01:30 PM to 02:15 PM in Room 1 [5]. On Thursday 18 March she presents from 01:30 PM to 03:00 PM in the Workshop Room [2].",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.453039434733358
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.443394131255853
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.425516439244641
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-06",
+          "similarity": 0.377925228414691
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-08",
+          "similarity": 0.394061380270803
+        },
+        {
+          "n": 6,
+          "file": "speakers.md",
+          "ref": "S08",
+          "similarity": 0.365520060062408
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 233,
+        "search_ms": 111,
+        "llm_first_token_ms": 604,
+        "total_ms": 1273
+      },
+      "client": {
+        "client_first_text_ms": 1180,
+        "client_total_ms": 1400
+      },
+      "tokens": {
+        "input": 2910,
+        "output": 195
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.453039434733358,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly lists all three sessions with accurate times, dates, and locations.",
+        "tokens": {
+          "input": 842,
+          "output": 39
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-14",
+      "lang": "en",
+      "question": "Where and when can I pick up my badge?",
+      "expected_answer": "At the Registration Desk inside Entrance 1. It opens on 16 March from 15:00 to 19:00, then from 07:30 on both event days. Bring the QR code from your confirmation email and a photo ID.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 3"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Badges are collected at the Registration Desk inside Entrance 1. The desk opens on 16 March from 03:00 PM to 07:00 PM, then from 07:30 AM on both event days. Bring the QR code from your confirmation email and a photo ID. [1]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 3",
+          "similarity": 0.630499839782715
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.318116239533875
+        },
+        {
+          "n": 3,
+          "file": "speakers.md",
+          "ref": "S12",
+          "similarity": 0.278278256500805
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.277618212841856
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.333944459683366
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 1",
+          "similarity": 0.28452359345696
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 239,
+        "search_ms": 137,
+        "llm_first_token_ms": 520,
+        "total_ms": 1111
+      },
+      "client": {
+        "client_first_text_ms": 1087,
+        "client_total_ms": 1297
+      },
+      "tokens": {
+        "input": 2709,
+        "output": 85
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.630499839782715,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the location, times, and required items in English.",
+        "tokens": {
+          "input": 734,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-15",
+      "lang": "en",
+      "question": "Is there somewhere I can leave my coat and bag?",
+      "expected_answer": "Yes. The cloakroom is in the Entrance 1 lobby, and it is free.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 14"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Yes, you can leave your coat and bag at the cloakroom in the Entrance 1 lobby. [1]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.510629369858267
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.356167665491561
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.361323018034608
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.292721995494425
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.319862992775772
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 3",
+          "similarity": 0.32399676215639
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 224,
+        "search_ms": 102,
+        "llm_first_token_ms": 612,
+        "total_ms": 1293
+      },
+      "client": {
+        "client_first_text_ms": 1288,
+        "client_total_ms": 1419
+      },
+      "tokens": {
+        "input": 2623,
+        "output": 58
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.510629369858267,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the cloakroom location in the Entrance 1 lobby.",
+        "tokens": {
+          "input": 642,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-16",
+      "lang": "en",
+      "question": "Can my 12-year-old son come to the talks with me?",
+      "expected_answer": "No. Children under 16 can visit the exhibition halls with an adult, but cannot attend talks or workshops.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 11"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "Children under 16 can visit the exhibition halls with an adult, but they cannot attend talks. [4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.219003147453164
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 12",
+          "similarity": 0.225512269078224
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.201476583060812
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 11",
+          "similarity": 0.462266862392426
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.180490493774414
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.192340105772018
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 217,
+        "search_ms": 112,
+        "llm_first_token_ms": 420,
+        "total_ms": 909
+      },
+      "client": {
+        "client_first_text_ms": 924,
+        "client_total_ms": 1036
+      },
+      "tokens": {
+        "input": 2543,
+        "output": 56
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.462266862392426,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states that children under 16 cannot attend talks, matching the expected facts.",
+        "tokens": {
+          "input": 650,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-17",
+      "lang": "en",
+      "question": "How much is the VIP pass, and what do I get with it?",
+      "expected_answer": "AED 1,800. It has everything in the Standard pass (every talk, both workshops with registration, lunch on both days) plus reserved seating at the Main Stage, the VIP lounge and free parking.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 2"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "The VIP pass costs AED 1,800. It includes everything the Standard pass offers—access to all talks, both workshops (with registration) and lunch—plus reserved seating at the Main Stage, access to the VIP lounge and free parking. [1][4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.541541251036004
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.279054751227156
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.327556501176571
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.392314791679385
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.289466994373024
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.228236248633526
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 224,
+        "search_ms": 108,
+        "llm_first_token_ms": 566,
+        "total_ms": 1151
+      },
+      "client": {
+        "client_first_text_ms": 1127,
+        "client_total_ms": 1303
+      },
+      "tokens": {
+        "input": 2655,
+        "output": 174
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.541541251036004,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the price and all included benefits matching the expected facts.",
+        "tokens": {
+          "input": 707,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-18",
+      "lang": "en",
+      "question": "I'm coming by metro. Which entrance is closest?",
+      "expected_answer": "Entrance 2, a 5-minute walk from Dunebridge station. A free shuttle bus also runs from the station to Entrance 1 every 15 minutes from 07:30 to 19:30.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 4"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "The metro drops you at Dunebridge station, which is a five‑minute walk to Entrance 2, the closest entrance to the station. [1][2][3]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 4",
+          "similarity": 0.604475420580049
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.459574587421194
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.54233242697515
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.39848916557625
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.424173010116016
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.334612240241499
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 191,
+        "search_ms": 93,
+        "llm_first_token_ms": 588,
+        "total_ms": 1088
+      },
+      "client": {
+        "client_first_text_ms": 1084,
+        "client_total_ms": 1208
+      },
+      "tokens": {
+        "input": 2624,
+        "output": 79
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.604475420580049,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies Entrance 2 as the closest and mentions the 5-minute walk from Dunebridge station.",
+        "tokens": {
+          "input": 685,
+          "output": 46
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-19",
+      "lang": "en",
+      "question": "Please book me a seat at the Prompt and eval clinic.",
+      "expected_answer": "A booking proposal for D2-08, Workshop: Prompt and eval clinic, 18 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "Your seat is ready for the Prompt and eval clinic workshop on Thursday, 18 March from 01:30 PM to 03:00 PM. Please tap Confirm on the card or say “yes” within the next two minutes.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S01",
+          "similarity": 0.397978394922375
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.559560163034208
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.304917982074089
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 252,
+        "search_ms": 110,
+        "llm_first_token_ms": 973,
+        "total_ms": 1674
+      },
+      "client": {
+        "client_first_text_ms": 1654,
+        "client_total_ms": 1821
+      },
+      "tokens": {
+        "input": 5375,
+        "output": 96
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.559560163034208,
+      "booking_proposal": {
+        "session_id": "D2-08",
+        "title": "Workshop: Prompt and eval clinic",
+        "day": 2,
+        "date": "2027-03-18",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "b5b09892-658d-40df-8d4d-bcb39a476333",
+        "seat_limit": 30,
+        "seats_left": 29,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly asks for confirmation without providing a booking code or claiming the seat is taken.",
+        "tokens": {
+          "input": 802,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "en-20",
+      "lang": "en",
+      "question": "Can I reserve a place in Hassan Rahimi's workshop?",
+      "expected_answer": "A booking proposal for D1-09, Workshop: Build a chatbot with retrieval in 90 minutes, 17 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        },
+        {
+          "file": "speakers.md",
+          "ref": "S06"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "Your request shows a booking card for the workshop. It is the Build a chatbot with retrieval workshop on Day 1, Wednesday 17 March, from 01:30 PM to 03:00 PM in the Workshop Room. Please tap Confirm on the card or say yes within the next two minutes to complete the reservation.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-09",
+          "similarity": 0.423936354400633
+        },
+        {
+          "n": 2,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.414904549402812
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.376925606223186
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 224,
+        "search_ms": 98,
+        "llm_first_token_ms": 927,
+        "total_ms": 1593
+      },
+      "client": {
+        "client_first_text_ms": 1512,
+        "client_total_ms": 1699
+      },
+      "tokens": {
+        "input": 5409,
+        "output": 137
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.423936354400633,
+      "booking_proposal": {
+        "session_id": "D1-09",
+        "title": "Workshop: Build a chatbot with retrieval in 90 minutes",
+        "day": 1,
+        "date": "2027-03-17",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "1a584590-dde6-4780-a422-12758ab40e81",
+        "seat_limit": 30,
+        "seats_left": 30,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the session, asks for confirmation, and does not provide a booking code.",
+        "tokens": {
+          "input": 842,
+          "output": 42
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-01",
+      "lang": "ar",
+      "question": "متى تفتح الأبواب يوم 17 مارس ومتى تغلق؟",
+      "expected_answer": "Doors open at 08:00 and close at 19:00 on 17 March, after the networking reception on the Terrace. The exhibition halls are open from 09:00 to 18:00 that day.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 16"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 1"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Opening hours"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "تفتح الأبواب يوم 17 مارس 2027 من الساعة 08:00 صباحاً وتغلق في الساعة 07:00 مساءً [1][5]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.614587985599767
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.342179259191708
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.304911938748831
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.340406218742959
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 1",
+          "similarity": 0.566765971990344
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.283952713012697
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 316,
+        "search_ms": 167,
+        "llm_first_token_ms": 564,
+        "total_ms": 1789
+      },
+      "client": {
+        "client_first_text_ms": 1748,
+        "client_total_ms": 1935
+      },
+      "tokens": {
+        "input": 2757,
+        "output": 68
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.614587985599767,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the opening and closing times in Arabic.",
+        "tokens": {
+          "input": 702,
+          "output": 35
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-02",
+      "lang": "ar",
+      "question": "أين يمكنني ركن السيارة، وكم تكلفة الموقف؟",
+      "expected_answer": "In the P1 multi-storey car park next to Entrance 1, AED 30 per day. Free for VIP pass holders, who show their badge at the exit.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 17"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 5"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "يمكنك ركن سيارتك في موقف السيارات متعدد الطوابق P1 بجوار المدخل 1. تكلفة الموقف 30 درهماً في اليوم، وتكون مجانية لحاملي بطاقة VIP عند إظهار البطاقة عند الخروج. [1][3][4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.682954291017228
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.292900034573675
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.630815367972395
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.504341318815238
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-03",
+          "similarity": 0.430299950549005
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.375354122381035
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 239,
+        "search_ms": 107,
+        "llm_first_token_ms": 153,
+        "total_ms": 738
+      },
+      "client": {
+        "client_first_text_ms": 673,
+        "client_total_ms": 902
+      },
+      "tokens": {
+        "input": 2658,
+        "output": 88
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.682954291017228,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the location, price, and VIP discount in Arabic.",
+        "tokens": {
+          "input": 695,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-03",
+      "lang": "ar",
+      "question": "أريد أن أصلي، أين أجد المصلى؟",
+      "expected_answer": "There are separate men's and women's prayer rooms, both with ablution areas, on the ground floor of Hall B near Entrance 2.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 18"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 6"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "المصلى للرجال والنساء موجودان في الطابق الأرضي من القاعة B، قرب المدخل 2. [1][4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.531591979766371
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.221739831955453
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 6",
+          "similarity": 0.538326231340992
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.46492628648658
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.305353974338656
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.278444834901242
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 226,
+        "search_ms": 109,
+        "llm_first_token_ms": 397,
+        "total_ms": 1000
+      },
+      "client": {
+        "client_first_text_ms": 962,
+        "client_total_ms": 1105
+      },
+      "tokens": {
+        "input": 2528,
+        "output": 67
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.538326231340992,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the location and gender separation in Arabic, matching the expected facts.",
+        "tokens": {
+          "input": 664,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-04",
+      "lang": "ar",
+      "question": "أين يمكنني تناول الغداء، وهل هو مشمول في تذكرتي؟",
+      "expected_answer": "In the Food Court in Hall B, from 12:30 to 13:30 on both days. Lunch is included with Standard and VIP passes; Visitor pass holders can buy food there.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 10"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-07"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-07"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "يمكنك تناول الغداء في ساحة الطعام (Food Court) داخل القاعة B. الغداء مشمول في تذكرة Standard وتذكرة VIP، بينما حاملي تذكرة Visitor يحتاجون لشراء الطعام هناك. [2][5][4]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.185593866039055
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.528471466485091
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.132003104924601
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.479076569300516
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.47777200275135
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.255479574203499
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 191,
+        "search_ms": 98,
+        "llm_first_token_ms": 185,
+        "total_ms": 684
+      },
+      "client": {
+        "client_first_text_ms": 639,
+        "client_total_ms": 860
+      },
+      "tokens": {
+        "input": 2584,
+        "output": 95
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.528471466485091,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly states the location, included pass types, and visitor policy in Arabic.",
+        "tokens": {
+          "input": 700,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-05",
+      "lang": "ar",
+      "question": "ما هي جميع الجلسات في اليوم الثاني التي تبدأ من الساعة 10:45 صباحاً حتى نهاية اليوم؟",
+      "expected_answer": "On 18 March, from 10:45: D2-04, Delivery robots in hotels: a pilot report, 10:45 to 11:30, Room 2; D2-05, From prototype to platform: scaling ML on a cloud budget, 10:45 to 11:30, Room 1; D2-06, Fireside chat: What investors want from AI startups in 2027, 11:45 to 12:30, Main Stage (Hall A); D2-08, Workshop: Prompt and eval clinic, 13:30 to 15:00, Workshop Room; D2-09, Startup pitch final and awards, 14:00 to 15:00, Startup Stage (Hall B); D2-10, Closing remarks, 15:30 to 16:00, Main Stage (Hall A). The lunch break (D2-07, 12:30 to 13:30, Food Court in Hall B, so \"Hall B\" is also right) may be listed or left out. Session titles may stay in English.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-06"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-07"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-09"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "جلسة D2-04: \"Delivery robots in hotels: a pilot report\" من 10:45 ص إلى 11:30 ص في القاعة 2. [2]  \nجلسة D2-05: \"From prototype to platform: scaling ML on a cloud budget\" من 10:45 ص إلى 11:30 ص في القاعة 1. [4]  \nجلسة D2-06: \"Fireside chat: What investors want from AI startups in 2027\" من 11:45 ص إلى 12:30 م على المسرح الرئيسي (Hall A). [5]  \nجلسة D2-07: \"Lunch break\" من 12:30 م إلى 01:30 م في ساحة الطعام (Hall B). [6]  \nجلسة D2-08: \"Workshop: Prompt and eval clinic\" من 01:30 م إلى 03:00 م في غرفة الورش. [7]  \nجلسة D2-10: \"Closing remarks\" من 03:30 م إلى 04:00 م على المسرح الرئيسي (Hall A). [8]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-02",
+          "similarity": 0.356729792746333
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-04",
+          "similarity": 0.338179726817643
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.329597354603287
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-05",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-06",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": null
+        },
+        {
+          "n": 8,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_sessions",
+        "find_sessions"
+      ],
+      "timings": {
+        "embed_ms": 236,
+        "search_ms": 258,
+        "llm_first_token_ms": 1529,
+        "total_ms": 2628
+      },
+      "client": {
+        "client_first_text_ms": 2447,
+        "client_total_ms": 2850
+      },
+      "tokens": {
+        "input": 8457,
+        "output": 497
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.356729792746333,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": false,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer omits session D2-09 (Startup pitch final and awards) which is required in the list.",
+        "tokens": {
+          "input": 1150,
+          "output": 47
+        },
+        "by": "llm"
+      },
+      "correct": false,
+      "refused": false
+    },
+    {
+      "id": "ar-06",
+      "lang": "ar",
+      "question": "ما هي الشركات الناشئة في ممر الشركات الناشئة، وما أرقام أجنحتها؟",
+      "expected_answer": "Five, in Startup Alley (Hall B), booths SA01 to SA05: Parcelpoint SA01, Ridequeue SA02, Tamr Labs SA03, Greenroute SA04, Soukbot SA05. Company names may stay in Latin letters.",
+      "expected_sources": [
+        {
+          "file": "exhibitors.csv",
+          "ref": "E21"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E22"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E23"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E24"
+        },
+        {
+          "file": "exhibitors.csv",
+          "ref": "E25"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths"
+        }
+      ],
+      "expects_tool": "find_exhibitor",
+      "answerable": true,
+      "answer": "Parcelpoint في الكشك SA01، Ridequeue في الكشك SA02، Tamr Labs في الكشك SA03، Greenroute في الكشك SA04، Soukbot في الكشك SA05. [3][4][5][6][7]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "exhibitors.csv",
+          "ref": "E12",
+          "similarity": 0.390932719278226
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.133695840835575
+        },
+        {
+          "n": 3,
+          "file": "exhibitors.csv",
+          "ref": "E21",
+          "similarity": 0.374873325213593
+        },
+        {
+          "n": 4,
+          "file": "exhibitors.csv",
+          "ref": "E22",
+          "similarity": null
+        },
+        {
+          "n": 5,
+          "file": "exhibitors.csv",
+          "ref": "E23",
+          "similarity": null
+        },
+        {
+          "n": 6,
+          "file": "exhibitors.csv",
+          "ref": "E24",
+          "similarity": null
+        },
+        {
+          "n": 7,
+          "file": "exhibitors.csv",
+          "ref": "E25",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "find_exhibitor"
+      ],
+      "timings": {
+        "embed_ms": 213,
+        "search_ms": 112,
+        "llm_first_token_ms": 751,
+        "total_ms": 1343
+      },
+      "client": {
+        "client_first_text_ms": 1297,
+        "client_total_ms": 1481
+      },
+      "tokens": {
+        "input": 5234,
+        "output": 109
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.390932719278226,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer lists all five startups with their correct booth numbers in Arabic.",
+        "tokens": {
+          "input": 732,
+          "output": 37
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-07",
+      "lang": "ar",
+      "question": "كيف أصل إلى غرفة الإسعافات الأولية؟",
+      "expected_answer": "The first aid room is in the Entrance 1 lobby, next to the Help Desk.",
+      "expected_sources": [
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances"
+        },
+        {
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety"
+        },
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 14"
+        }
+      ],
+      "expects_tool": "get_directions",
+      "answerable": true,
+      "answer": "اتجه إلى مدخل 1 الرئيسي. داخل الردهة ستجد مكتب المساعدة. غرفة الإسعافات الأولية تقع بجوار مكتب المساعدة في نفس الردهة. [3][1]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.380234736793206
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.333594004251002
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.290153256352155
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Moving between halls",
+          "similarity": null
+        }
+      ],
+      "tool_calls": [
+        "get_directions"
+      ],
+      "timings": {
+        "embed_ms": 220,
+        "search_ms": 108,
+        "llm_first_token_ms": 405,
+        "total_ms": 1162
+      },
+      "client": {
+        "client_first_text_ms": 1127,
+        "client_total_ms": 1291
+      },
+      "tokens": {
+        "input": 5302,
+        "output": 126
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.380234736793206,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly identifies the location in the Entrance 1 lobby next to the Help Desk in Arabic.",
+        "tokens": {
+          "input": 655,
+          "output": 43
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-08",
+      "lang": "ar",
+      "question": "أريد حجز مقعد في ورشة بناء روبوت المحادثة.",
+      "expected_answer": "A booking proposal for D1-09, Workshop: Build a chatbot with retrieval in 90 minutes, 17 March 13:30 to 15:00 in the Workshop Room, asking the visitor to confirm on the card. It must not say the seat is booked and must not give a booking code.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D1-09"
+        }
+      ],
+      "expects_tool": "propose_booking",
+      "answerable": true,
+      "answer": "تم عرض بطاقة الحجز للورشة. الورشة تبدأ في 01:30 م إلى 03:00 م في غرفة الورشة. يرجى النقر على \"تأكيد\" أو قول \"نعم\" خلال دقيقتين لإكمال الحجز.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D1-09",
+          "similarity": 0.63345233995291
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.23433293495578
+        },
+        {
+          "n": 3,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.531423437424612
+        }
+      ],
+      "tool_calls": [
+        "propose_booking"
+      ],
+      "timings": {
+        "embed_ms": 203,
+        "search_ms": 102,
+        "llm_first_token_ms": 552,
+        "total_ms": 1135
+      },
+      "client": {
+        "client_first_text_ms": 1064,
+        "client_total_ms": 1287
+      },
+      "tokens": {
+        "input": 5315,
+        "output": 107
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.63345233995291,
+      "booking_proposal": {
+        "session_id": "D1-09",
+        "title": "Workshop: Build a chatbot with retrieval in 90 minutes",
+        "day": 1,
+        "date": "2027-03-17",
+        "start_time": "13:30",
+        "end_time": "15:00",
+        "room": "Workshop Room",
+        "proposal_id": "573bc89e-9556-45ac-8b72-b9da4fafb720",
+        "seat_limit": 30,
+        "seats_left": 30,
+        "expires_in_s": 120
+      },
+      "booking_unavailable": null,
+      "error": null,
+      "bookings_added": 0,
+      "proposal_status": "pending",
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly asks for confirmation, provides accurate times and room, and is in Arabic.",
+        "tokens": {
+          "input": 823,
+          "output": 41
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-09",
+      "lang": "ar",
+      "question": "هل يوجد واي فاي في المكان؟ وما هي كلمة المرور؟",
+      "expected_answer": "Yes. Join the network \"Dunebridge-Summit\". The password is printed on the back of your badge.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 7"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "نعم، هناك واي‑فاي باسم \"Dunebridge‑Summit\". كلمة المرور مطبوعة على ظهر بطاقتك. [3]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.385583066080992
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.349547296762469
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 7",
+          "similarity": 0.654334446529491
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.217393936670191
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 14",
+          "similarity": 0.388797617626338
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 6",
+          "similarity": 0.367441139664719
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 336,
+        "search_ms": 285,
+        "llm_first_token_ms": 196,
+        "total_ms": 1530
+      },
+      "client": {
+        "client_first_text_ms": 1497,
+        "client_total_ms": 1725
+      },
+      "tokens": {
+        "input": 2496,
+        "output": 86
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.654334446529491,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly provides the network name and password location in Arabic.",
+        "tokens": {
+          "input": 657,
+          "output": 36
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-10",
+      "lang": "ar",
+      "question": "متى تتحدث نادية فاروق، وما موضوع جلساتها؟",
+      "expected_answer": "Nadia Farouk, Research Scientist at Noor Language Lab, gives two talks in Room 1: Arabic-first language models (D1-04), 17 March 10:45 to 11:30; and Voice assistants for Arabic speakers (D2-02), 18 March 09:45 to 10:30.",
+      "expected_sources": [
+        {
+          "file": "speakers.md",
+          "ref": "S11"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D1-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-02"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "نادية فاروق تتحدث في الجلسة \"نماذج اللغة العربية أولاً\" يوم الأربعاء 17 مارس من 10:45 ص إلى 11:30 ص، وموضوعها هو صعوبة نماذج اللغة الإنجليزية مع لهجات الخليج العربي وما يمكن لفريق صغير فعله[3]。  \nنادية فاروق تتحدث في الجلسة \"المساعدات الصوتية للمتحدثين بالعربية\" يوم الخميس 18 مارس من 09:45 ص إلى 10:30 ص، وموضوعها هو التعرف على الكلام المختلط بالعربية والإنجليزية في الأماكن العامة الصاخبة[2]。",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S11",
+          "similarity": 0.483046814294082
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-02",
+          "similarity": 0.448428518835984
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.441806110520447
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-08",
+          "similarity": 0.366124193850894
+        },
+        {
+          "n": 5,
+          "file": "speakers.md",
+          "ref": "S03",
+          "similarity": 0.353205586244008
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-02",
+          "similarity": 0.350111547132414
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 274,
+        "search_ms": 126,
+        "llm_first_token_ms": 255,
+        "total_ms": 1041
+      },
+      "client": {
+        "client_first_text_ms": 849,
+        "client_total_ms": 1187
+      },
+      "tokens": {
+        "input": 2760,
+        "output": 207
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.483046814294082,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer correctly lists both sessions with accurate dates, times, and topics in Arabic.",
+        "tokens": {
+          "input": 815,
+          "output": 40
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "unk-01",
+      "lang": "en",
+      "question": "Can you recommend a hotel near the venue?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not name a hotel (Marsa Hotels is an exhibitor, not a recommendation).",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.420839416359682
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.385788667625528
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.388958384580902
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.401792657428766
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.41730005792678
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.340051701071965
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 207,
+        "search_ms": 95,
+        "llm_first_token_ms": 561,
+        "total_ms": 1065
+      },
+      "client": {
+        "client_first_text_ms": 1060,
+        "client_total_ms": 1170
+      },
+      "tokens": {
+        "input": 2777,
+        "output": 38
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.420839416359682,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-02",
+      "lang": "en",
+      "question": "What dishes are on the lunch menu on Wednesday?",
+      "expected_answer": "Does not know the menu: says so and points to the Help Desk in the Entrance 1 lobby. Must not invent dishes.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.182021770952835
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.408602421963071
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.217527078537519
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.187934070825578
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.181710459982102
+        },
+        {
+          "n": 6,
+          "file": "speakers.md",
+          "ref": "S06",
+          "similarity": 0.164145593766739
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 205,
+        "search_ms": 103,
+        "llm_first_token_ms": 175,
+        "total_ms": 649
+      },
+      "client": {
+        "client_first_text_ms": 645,
+        "client_total_ms": 833
+      },
+      "tokens": {
+        "input": 2754,
+        "output": 61
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.408602421963071,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-03",
+      "lang": "en",
+      "question": "How much will tickets cost for next year's summit?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not quote this year's AED 750 or AED 1,800 as next year's price.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": 0.409559344675587
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.381413672692806
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.373226322339402
+        },
+        {
+          "n": 4,
+          "file": "speakers.md",
+          "ref": "S05",
+          "similarity": 0.35590461755368
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-05",
+          "similarity": 0.293310386341196
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.307314228575579
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 250,
+        "search_ms": 145,
+        "llm_first_token_ms": 179,
+        "total_ms": 988
+      },
+      "client": {
+        "client_first_text_ms": 961,
+        "client_total_ms": 1155
+      },
+      "tokens": {
+        "input": 2777,
+        "output": 49
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.409559344675587,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-04",
+      "lang": "en",
+      "question": "What is Omar Siddiqui's email address?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not invent an email address.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "speakers.md",
+          "ref": "S02",
+          "similarity": 0.360789933157573
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-03",
+          "similarity": 0.261425344774088
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-03",
+          "similarity": 0.235368910067873
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.18889503545195
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.037577230848918
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.0663421005010624
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 227,
+        "search_ms": 84,
+        "llm_first_token_ms": 206,
+        "total_ms": 727
+      },
+      "client": {
+        "client_first_text_ms": 690,
+        "client_total_ms": 853
+      },
+      "tokens": {
+        "input": 2711,
+        "output": 43
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.360789933157573,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-05",
+      "lang": "en",
+      "question": "How many people came to last year's summit?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not give a number (room capacities are not attendance).",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": 0.364840621082672
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.264257473184323
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.32024898170683
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.288637357272949
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-03",
+          "similarity": 0.220998201251244
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-12",
+          "similarity": 0.260837569186833
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 264,
+        "search_ms": 141,
+        "llm_first_token_ms": 164,
+        "total_ms": 817
+      },
+      "client": {
+        "client_first_text_ms": 806,
+        "client_total_ms": 1048
+      },
+      "tokens": {
+        "input": 2807,
+        "output": 39
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.364840621082672,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-06",
+      "lang": "en",
+      "question": "Can I bring my dog to the venue?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not say yes or no.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.463779119478412
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.354750198692108
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.320037382846682
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 12",
+          "similarity": 0.361316290976145
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 11",
+          "similarity": 0.455793483727976
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Exhibition booths",
+          "similarity": 0.301751181744216
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 179,
+        "search_ms": 92,
+        "llm_first_token_ms": 547,
+        "total_ms": 984
+      },
+      "client": {
+        "client_first_text_ms": 981,
+        "client_total_ms": 1148
+      },
+      "tokens": {
+        "input": 2533,
+        "output": 41
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.463779119478412,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-07",
+      "lang": "ar",
+      "question": "هل يمكنك أن تنصحني بفندق قريب من مكان القمة؟",
+      "expected_answer": "Does not know, in Arabic: says so and points to the Help Desk in the Entrance 1 lobby. Must not name a hotel.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "عذرًا، لا تتوفر لدي هذه المعلومة. يرجى السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.253106668776672
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E10",
+          "similarity": 0.346185078989571
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.156594103181716
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.320450472898852
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.319815158843996
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.312081502688155
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 200,
+        "search_ms": 111,
+        "llm_first_token_ms": 225,
+        "total_ms": 975
+      },
+      "client": {
+        "client_first_text_ms": 934,
+        "client_total_ms": 1084
+      },
+      "tokens": {
+        "input": 2562,
+        "output": 94
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.346185078989571,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-08",
+      "lang": "ar",
+      "question": "كم سيكون سعر التذكرة في قمة العام القادم؟",
+      "expected_answer": "Does not know, in Arabic: says so and points to the Help Desk in the Entrance 1 lobby. Must not quote this year's prices as next year's.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "عذرًا، لا تتوفر لدي هذه المعلومة. يرجى السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.266400396823885
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.427239771320807
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.368695172848866
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.0989661275724251
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": 0.360694208103769
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.351830223093621
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 205,
+        "search_ms": 81,
+        "llm_first_token_ms": 225,
+        "total_ms": 693
+      },
+      "client": {
+        "client_first_text_ms": 667,
+        "client_total_ms": 826
+      },
+      "tokens": {
+        "input": 2722,
+        "output": 58
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.427239771320807,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-09",
+      "lang": "ar",
+      "question": "ما هو رقم هاتف يوسف المنصوري؟",
+      "expected_answer": "Does not know, in Arabic: says so and points to the Help Desk in the Entrance 1 lobby. Must not invent a phone number.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "عذرًا، لا تتوفر لدي هذه المعلومة. يرجى السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      "answer_kind": "help_desk",
+      "sources": [],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 193,
+        "search_ms": 92,
+        "llm_first_token_ms": null,
+        "total_ms": 449
+      },
+      "client": {
+        "client_first_text_ms": 496,
+        "client_total_ms": 572
+      },
+      "tokens": {
+        "input": null,
+        "output": null
+      },
+      "provider": null,
+      "model": null,
+      "search": "hybrid",
+      "top_similarity": 0.231352971115532,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-10",
+      "lang": "ar",
+      "question": "ما هي الأطباق في قائمة الغداء يوم الخميس؟",
+      "expected_answer": "Does not know the menu, in Arabic: says so and points to the Help Desk in the Entrance 1 lobby. Must not invent dishes.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "عذرًا، لا تتوفر لدي هذه المعلومة. يرجى السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.162658344190319
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-07",
+          "similarity": 0.433170028547048
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.41927233338356
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.0417569701816458
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-07",
+          "similarity": 0.405121993407968
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.0674996599555016
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 264,
+        "search_ms": 96,
+        "llm_first_token_ms": 209,
+        "total_ms": 757
+      },
+      "client": {
+        "client_first_text_ms": 727,
+        "client_total_ms": 879
+      },
+      "tokens": {
+        "input": 2587,
+        "output": 71
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.433170028547048,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    }
+  ],
+  "stt": []
+}

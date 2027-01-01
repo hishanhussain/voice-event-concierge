@@ -65,3 +65,39 @@ class Pacer:
     def add_tokens(self, n: int | None) -> None:
         if n:
             self.used.append((self.clock(), int(n)))
+
+
+# The app's answers for its own free limits (lib/stream.ts ANSWER_KINDS): the
+# eval must not score these as wrong answers.
+RETRY_KINDS = ("busy", "minute_limit")
+DEFAULT_LIMIT_WAIT_S = 65.0
+
+
+def limit_retry_wait(done: dict | None) -> float | None:
+    """Seconds to wait before asking the same case again, or None to score it.
+
+    busy and minute_limit are retried once: minute_limit after the reset time
+    Groq gave (notice.reset_seconds) plus 2 s, busy after 65 s. daily_limit is
+    not retried: raise DailyLimit so the run stops at a clean point.
+    """
+    if not done:
+        return None
+    kind = done.get("answer_kind")
+    if kind == "daily_limit":
+        reset = ((done.get("notice") or {}).get("reset_seconds"))
+        raise DailyLimit(reset)
+    if kind not in RETRY_KINDS:
+        return None
+    reset = (done.get("notice") or {}).get("reset_seconds")
+    if kind == "minute_limit" and isinstance(reset, (int, float)) and reset > 0:
+        return float(reset) + 2.0
+    return DEFAULT_LIMIT_WAIT_S
+
+
+class DailyLimit(RuntimeError):
+    """Groq's free daily requests are used up; reset_seconds as the app reported it."""
+
+    def __init__(self, reset_seconds: float | None):
+        self.reset_seconds = reset_seconds
+        when = f"about {round(reset_seconds / 60)} min" if reset_seconds else "later"
+        super().__init__(f"Groq's free daily limit is reached; more requests in {when}.")

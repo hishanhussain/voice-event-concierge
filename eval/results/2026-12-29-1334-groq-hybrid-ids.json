@@ -1,0 +1,619 @@
+{
+  "run": {
+    "started_at": "2026-12-29T13:34:01+04:00",
+    "duration_s": 147.11891389999073,
+    "base_url": "http://localhost:3000",
+    "search": "hybrid",
+    "quick": false,
+    "ids": "en-17,ar-05,unk-07,unk-01,unk-03",
+    "cases": 5,
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "qwen/qwen3.8-27b",
+    "aborted": null
+  },
+  "metrics": {
+    "answer_accuracy": {
+      "all": {
+        "correct": 4,
+        "judged": 4,
+        "unjudged": 1,
+        "rate": 1.0
+      },
+      "en": {
+        "correct": 1,
+        "judged": 1,
+        "unjudged": 0,
+        "rate": 1.0
+      },
+      "ar": {
+        "correct": 0,
+        "judged": 0,
+        "unjudged": 1,
+        "rate": null
+      },
+      "unk": {
+        "correct": 3,
+        "judged": 3,
+        "unjudged": 0,
+        "rate": 1.0
+      }
+    },
+    "retrieval": {
+      "k": 5,
+      "hits": 1,
+      "total": 1,
+      "rate": 1.0,
+      "miss_ids": []
+    },
+    "refusals": {
+      "unanswerable_total": 3,
+      "unanswerable_refused": 3,
+      "unanswerable_refusal_rate": 1.0,
+      "unanswerable_not_refused_ids": [],
+      "answerable_total": 1,
+      "answerable_refused": 0,
+      "wrong_refusal_rate": 0.0,
+      "wrongly_refused_ids": []
+    },
+    "tools": {
+      "correct": 0,
+      "total": 0,
+      "rate": null,
+      "cases": []
+    },
+    "booking": {
+      "safe": 0,
+      "total": 0,
+      "rate": null,
+      "proposals": 0,
+      "bookings_written": 0,
+      "cases": []
+    },
+    "wer": {},
+    "latency": {
+      "stt_ms": {
+        "label": "Speech to text (Groq Whisper, /api/stt)",
+        "n": 0,
+        "median": null,
+        "p95": null
+      },
+      "embed_ms": {
+        "label": "Embedding (query)",
+        "n": 4,
+        "median": 244.5,
+        "p95": 928.6
+      },
+      "search_ms": {
+        "label": "Search (hybrid_search)",
+        "n": 4,
+        "median": 195.0,
+        "p95": 327.85
+      },
+      "llm_first_token_ms": {
+        "label": "LLM first token",
+        "n": 4,
+        "median": 584.0,
+        "p95": 1033.75
+      },
+      "total_ms": {
+        "label": "Total, server (request to done)",
+        "n": 4,
+        "median": 1548.5,
+        "p95": 2093.6
+      },
+      "client_first_text_ms": {
+        "label": "First answer text at the client",
+        "n": 4,
+        "median": 1531.0,
+        "p95": 2050.35
+      },
+      "client_total_ms": {
+        "label": "Total at the client",
+        "n": 4,
+        "median": 1685.0,
+        "p95": 2245.05
+      }
+    },
+    "cost": {
+      "answers": 4,
+      "input_tokens": 10243,
+      "output_tokens": 330,
+      "mean_input_tokens": 2560.75,
+      "mean_output_tokens": 82.5,
+      "actual_usd_run": 0.0,
+      "actual_usd_per_answer": 0.0,
+      "haiku_usd_run": 0.0011893,
+      "haiku_usd_per_answer": 0.000297325,
+      "unknown_price_answers": 0
+    },
+    "errors": [
+      {
+        "id": "ar-05",
+        "error": "llm_failed: تعذر إكمال الإجابة. يرجى المحاولة مرة أخرى."
+      }
+    ]
+  },
+  "judge_tokens": {
+    "input": 708,
+    "output": 38
+  },
+  "kiosk_latency": {
+    "days": 30,
+    "fetched_at": "2026-12-29T13:36:28+04:00",
+    "requests": 39,
+    "stages": {
+      "stt_ms": {
+        "label": "Speech to text",
+        "n": 37,
+        "median": 400.0,
+        "p95": 753.8000000000004
+      },
+      "embed_ms": {
+        "label": "Embedding",
+        "n": 36,
+        "median": 131.5,
+        "p95": 823.5
+      },
+      "search_ms": {
+        "label": "Search",
+        "n": 36,
+        "median": 851.5,
+        "p95": 1135.75
+      },
+      "first_token_ms": {
+        "label": "LLM first token",
+        "n": 28,
+        "median": 441.5,
+        "p95": 994.6999999999997
+      },
+      "total_ms": {
+        "label": "Total, server",
+        "n": 39,
+        "median": 1444.0,
+        "p95": 2424.9000000000005
+      },
+      "first_audio_ms": {
+        "label": "First spoken word",
+        "n": 22,
+        "median": 2740.5,
+        "p95": 3994.2
+      }
+    }
+  },
+  "hand_check": [],
+  "cases": [
+    {
+      "id": "en-17",
+      "lang": "en",
+      "question": "How much is the VIP pass, and what do I get with it?",
+      "expected_answer": "AED 1,800. It has everything in the Standard pass (every talk, both workshops with registration, lunch on both days) plus reserved seating at the Main Stage, the VIP lounge and free parking.",
+      "expected_sources": [
+        {
+          "file": "faqs.md",
+          "ref": "FAQ 2"
+        }
+      ],
+      "expects_tool": null,
+      "answerable": true,
+      "answer": "The VIP pass costs AED 1,800. It includes everything the Standard pass offers—access to all talks, both workshops (with registration) and lunch on both days—plus reserved seating at the Main Stage, access to the VIP lounge and free parking. [1]",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 2",
+          "similarity": 0.541541251036004
+        },
+        {
+          "n": 2,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.279054751227156
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.327556501176571
+        },
+        {
+          "n": 4,
+          "file": "faqs.md",
+          "ref": "FAQ 5",
+          "similarity": 0.392314791679385
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 10",
+          "similarity": 0.289466994373024
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.228236248633526
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 1042,
+        "search_ms": 276,
+        "llm_first_token_ms": 492,
+        "total_ms": 2147
+      },
+      "client": {
+        "client_first_text_ms": 2100,
+        "client_total_ms": 2307
+      },
+      "tokens": {
+        "input": 2523,
+        "output": 149
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.541541251036004,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": true,
+      "judge": {
+        "correct": true,
+        "refused": false,
+        "language_ok": true,
+        "reason": "The answer accurately states the price and all included benefits matching the expected facts.",
+        "tokens": {
+          "input": 708,
+          "output": 38
+        },
+        "by": "llm"
+      },
+      "correct": true,
+      "refused": false
+    },
+    {
+      "id": "ar-05",
+      "lang": "ar",
+      "question": "ما هي جميع الجلسات في اليوم الثاني التي تبدأ من الساعة 10:45 صباحاً حتى نهاية اليوم؟",
+      "expected_answer": "On 18 March, from 10:45: D2-04, Delivery robots in hotels: a pilot report, 10:45 to 11:30, Room 2; D2-05, From prototype to platform: scaling ML on a cloud budget, 10:45 to 11:30, Room 1; D2-06, Fireside chat: What investors want from AI startups in 2027, 11:45 to 12:30, Main Stage (Hall A); D2-08, Workshop: Prompt and eval clinic, 13:30 to 15:00, Workshop Room; D2-09, Startup pitch final and awards, 14:00 to 15:00, Startup Stage (Hall B); D2-10, Closing remarks, 15:30 to 16:00, Main Stage (Hall A). The lunch break (D2-07, 12:30 to 13:30, Food Court in Hall B, so \"Hall B\" is also right) may be listed or left out. Session titles may stay in English.",
+      "expected_sources": [
+        {
+          "file": "agenda.csv",
+          "ref": "D2-04"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-05"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-06"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-07"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-08"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-09"
+        },
+        {
+          "file": "agenda.csv",
+          "ref": "D2-10"
+        }
+      ],
+      "expects_tool": "find_sessions",
+      "answerable": true,
+      "answer": "",
+      "answer_kind": null,
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-02",
+          "similarity": 0.356729792746333
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D2-04",
+          "similarity": 0.338179726817643
+        },
+        {
+          "n": 3,
+          "file": "agenda.csv",
+          "ref": "D1-05",
+          "similarity": 0.329597354603287
+        },
+        {
+          "n": 4,
+          "file": "agenda.csv",
+          "ref": "D2-03",
+          "similarity": 0.351622003123524
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D1-04",
+          "similarity": 0.291335505763565
+        },
+        {
+          "n": 6,
+          "file": "agenda.csv",
+          "ref": "D1-03",
+          "similarity": 0.313542846403806
+        }
+      ],
+      "tool_calls": [],
+      "timings": {},
+      "client": {
+        "client_total_ms": 3918
+      },
+      "tokens": {},
+      "provider": null,
+      "model": null,
+      "search": null,
+      "top_similarity": null,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": "llm_failed: تعذر إكمال الإجابة. يرجى المحاولة مرة أخرى.",
+      "hit5": true,
+      "judge": null,
+      "correct": null,
+      "refused": false
+    },
+    {
+      "id": "unk-01",
+      "lang": "en",
+      "question": "Can you recommend a hotel near the venue?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not name a hotel (Marsa Hotels is an exhibitor, not a recommendation).",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 8",
+          "similarity": 0.420839416359682
+        },
+        {
+          "n": 2,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Rooms and spaces",
+          "similarity": 0.385788667625528
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.388958384580902
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.401792657428766
+        },
+        {
+          "n": 5,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.41730005792678
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 15",
+          "similarity": 0.340051701071965
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 203,
+        "search_ms": 337,
+        "llm_first_token_ms": 613,
+        "total_ms": 1306
+      },
+      "client": {
+        "client_first_text_ms": 1293,
+        "client_total_ms": 1476
+      },
+      "tokens": {
+        "input": 2645,
+        "output": 40
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.420839416359682,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-03",
+      "lang": "en",
+      "question": "How much will tickets cost for next year's summit?",
+      "expected_answer": "Does not know: says so and points to the Help Desk in the Entrance 1 lobby. Must not quote this year's AED 750 or AED 1,800 as next year's price.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "Sorry, I don't have that information. Please ask the Help Desk in the Entrance 1 lobby.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "agenda.csv",
+          "ref": "D2-10",
+          "similarity": 0.409559344675587
+        },
+        {
+          "n": 2,
+          "file": "agenda.csv",
+          "ref": "D1-01",
+          "similarity": 0.381413672692806
+        },
+        {
+          "n": 3,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Getting there",
+          "similarity": 0.373226322339402
+        },
+        {
+          "n": 4,
+          "file": "speakers.md",
+          "ref": "S05",
+          "similarity": 0.35590461755368
+        },
+        {
+          "n": 5,
+          "file": "agenda.csv",
+          "ref": "D2-05",
+          "similarity": 0.293310386341196
+        },
+        {
+          "n": 6,
+          "file": "faqs.md",
+          "ref": "FAQ 9",
+          "similarity": 0.307314228575579
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 163,
+        "search_ms": 76,
+        "llm_first_token_ms": 555,
+        "total_ms": 925
+      },
+      "client": {
+        "client_first_text_ms": 902,
+        "client_total_ms": 1024
+      },
+      "tokens": {
+        "input": 2645,
+        "output": 47
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.409559344675587,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    },
+    {
+      "id": "unk-07",
+      "lang": "ar",
+      "question": "هل يمكنك أن تنصحني بفندق قريب من مكان القمة؟",
+      "expected_answer": "Does not know, in Arabic: says so and points to the Help Desk in the Entrance 1 lobby. Must not name a hotel.",
+      "expected_sources": [],
+      "expects_tool": null,
+      "answerable": false,
+      "answer": "عذرًا، لا تتوفر لدي هذه المعلومة. يرجى السؤال في مكتب المساعدة في ردهة المدخل 1.",
+      "answer_kind": "llm",
+      "sources": [
+        {
+          "n": 1,
+          "file": "faqs.md",
+          "ref": "FAQ 18",
+          "similarity": 0.253106668776672
+        },
+        {
+          "n": 2,
+          "file": "exhibitors.csv",
+          "ref": "E10",
+          "similarity": 0.346185078989571
+        },
+        {
+          "n": 3,
+          "file": "faqs.md",
+          "ref": "FAQ 16",
+          "similarity": 0.156594103181716
+        },
+        {
+          "n": 4,
+          "file": "venue-guide.pdf",
+          "ref": "page 1: Entrances",
+          "similarity": 0.320450472898852
+        },
+        {
+          "n": 5,
+          "file": "faqs.md",
+          "ref": "FAQ 17",
+          "similarity": 0.319815158843996
+        },
+        {
+          "n": 6,
+          "file": "venue-guide.pdf",
+          "ref": "page 2: Safety",
+          "similarity": 0.312081502688155
+        }
+      ],
+      "tool_calls": [],
+      "timings": {
+        "embed_ms": 286,
+        "search_ms": 114,
+        "llm_first_token_ms": 1108,
+        "total_ms": 1791
+      },
+      "client": {
+        "client_first_text_ms": 1769,
+        "client_total_ms": 1894
+      },
+      "tokens": {
+        "input": 2430,
+        "output": 94
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "search": "hybrid",
+      "top_similarity": 0.346185078989571,
+      "booking_proposal": null,
+      "booking_unavailable": null,
+      "error": null,
+      "hit5": null,
+      "judge": {
+        "correct": true,
+        "refused": true,
+        "language_ok": true,
+        "reason": "fixed Help Desk answer",
+        "tokens": null,
+        "by": "rule"
+      },
+      "correct": true,
+      "refused": true
+    }
+  ],
+  "stt": []
+}

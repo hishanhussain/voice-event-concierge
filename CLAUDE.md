@@ -27,14 +27,15 @@ The whole project must run at **$0**. There is no Anthropic credit on this accou
 
 ## Stack and free-tier limits
 
-Limits read on 9 Dec 2026 from each provider's own pages. Recheck when creating an account.
+Limits read on 9 Dec 2026 from each provider's own pages, except what was measured: the two Groq LLM rows on 21 Dec 2026 (from Groq's 429 errors and rate-limit headers) and Voyage's per-minute limit on 15 Dec 2026. Recheck when creating an account.
 
 | Job | Service (free) | Limit that matters | Fallback (free) |
 | --- | --- | --- | --- |
 | Speech to text, EN + AR | Groq `whisper-large-v3-turbo` | about 20 req/min, 2,000 req/day, 7,200 audio s/hour (exact numbers on the Groq Limits page) | Browser Web Speech API (`en-US`, `ar-AE`) |
 | Text to speech | Browser `speechSynthesis` | Arabic voice depends on device and browser | Groq Orpheus `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`: 200 chars per request, about 100 req/day, WAV only |
-| LLM | Groq `openai/gpt-oss-120b` | 30 req/min, 1,000 req/day, 200K tokens/day | Wait for retry-after and retry once if it is 6 s or less; then Claude Haiku 5.5 (`claude-haiku-5-5`), only if Anthropic credit is added later; otherwise the daily-limit or per-minute-limit card (a friendly "busy" answer for anything else) |
-| Embeddings | Voyage `voyage-4` (1024 dims) | 200M free tokens; dataset is under 10K tokens | Cached query embeddings, then keyword-only search on a 429; Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), 10,000 Neurons/day |
+| LLM | Groq `openai/gpt-oss-120b` | 100 req/day, 8,000 tokens/min. The daily limit refills gradually (about 1 request every 14 min), so it is back in full about 24 h after use. A tool answer is 2 requests and about 5.5K tokens | Wait for retry-after and retry once if it is 6 s or less; then Claude Haiku 5.5 (`claude-haiku-5-5`), only if Anthropic credit is added later; otherwise the daily-limit or per-minute-limit card (a friendly "busy" answer for anything else) |
+| Eval judge | Groq `qwen/qwen3.8-27b` | 100 req/day, 8,000 tokens/min, 1,000 output tokens/min (so thinking is off) | none needed |
+| Embeddings | Voyage `voyage-4` (1024 dims) | 200M free tokens; dataset is under 10K tokens. Without a card on file: 3 req/min and 10K tokens/min (measured 15 Dec 2026), one embedding per question | Cached query embeddings, then keyword-only search on a 429; Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), 10,000 Neurons/day |
 | DB, vectors, bookings | Supabase Free (Postgres + pgvector + full-text) | 500 MB, 2 projects, pauses after 7 days of low activity | none needed |
 | Hosting | Vercel Hobby, Next.js | 1M function calls, 100 GB transfer a month, 5 min max per function | Cloudflare Workers |
 | CI and keep-alive | GitHub Actions (public repo) | free for public repos | none needed |
@@ -110,7 +111,7 @@ Row Level Security is on for every table with no public policies; only the serve
 - TypeScript strict, no `any`. Server-only code imports `server-only`.
 - API keys are read only on the server. Nothing secret gets a `NEXT_PUBLIC_` prefix.
 - Every route validates its body with zod and returns `{ error }` with a proper status on failure.
-- Caps: audio clip at most 15 s and 2 MB; text question at most 500 characters; answer at most 250 output tokens; rate limit 10 requests per minute per IP on `/api/chat`, `/api/stt` and `/api/tts`.
+- Caps: audio clip at most 15 s and 2 MB; text question at most 500 characters; answer at most 400 output tokens; rate limit 10 requests per minute per IP on `/api/chat`, `/api/stt` and `/api/tts`.
 - The answer always comes back in the language of the question. Arabic UI uses `dir="rtl"`; mixed text uses `dir="auto"` per message.
 - Citations use `[1]`, `[2]` markers that map to the passages sent to the model, in order. The UI turns them into source cards.
 - The "I don't know" rule: if the passages do not contain the answer, the model says so in the visitor's language and points to the Help Desk in the Entrance 1 lobby. It never guesses times, prices, names or rooms.

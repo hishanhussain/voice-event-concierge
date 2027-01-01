@@ -16,6 +16,7 @@ import {
   filterSessions,
   findSessions,
   matchSpeakers,
+  moreNote,
   sessionSource,
   type SessionRecord,
 } from "@/lib/tools/findSessions";
@@ -105,6 +106,27 @@ describe("match helpers", () => {
 });
 
 // ---------------------------------------------------------------------------
+
+describe("find_sessions: a list cut at 5", () => {
+  it("with a day, points the model to the next start time for the rest (ar-05: day 2 from 10:45, 7 sessions)", () => {
+    const matched = filterSessions(SESSIONS, { day: 2, after: "10:45" }, SPEAKERS).sessions;
+    expect(matched.length).toBeGreaterThan(5);
+    const note = moreNote(matched, 5, 2);
+    expect(note).toMatch(/^Showing the first 5 of \d+ matching sessions\./);
+    expect(note).toContain(`after "${matched[5]?.start_time.slice(0, 5)}"`);
+    // The follow-up call finds the rest, the sixth included.
+    const rest = filterSessions(SESSIONS, { day: 2, after: matched[5]?.start_time.slice(0, 5) }, SPEAKERS).sessions;
+    expect(rest.map((s) => s.session_id)).toEqual(expect.arrayContaining(matched.slice(5).map((s) => s.session_id)));
+  });
+
+  it("across days, gives the next session's day too (en-10: AI & Data talks on both days)", () => {
+    const matched = filterSessions(SESSIONS, { track: "AI & Data" }, SPEAKERS).sessions;
+    expect(matched.length).toBeGreaterThan(5);
+    const next = matched[5];
+    expect(moreNote(matched, 5, undefined)).toContain(`day ${next?.day} and after "${next?.start_time.slice(0, 5)}"`);
+    expect(moreNote(matched.slice(0, 5), 5, undefined)).toBe("Showing the first 5 of 5 matching sessions.");
+  });
+});
 
 describe("find_sessions filters", () => {
   it("with no filters returns every session in time order", () => {
@@ -458,7 +480,8 @@ describe("spokenTime", () => {
 describe("tool rules in the system prompt", () => {
   it("says to call a tool for exhibitor lists, since passages hold only a few rows", () => {
     const prompt = buildSystemPrompt(loadBookableSessions());
-    expect(prompt).toMatch(/find_exhibitor for exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/Always call find_exhibitor before naming exhibitors by hall, category or name/);
+    expect(prompt).toMatch(/"Can I book[\s\S]*is a request to book: call[\s\S]*propose_booking, never just answer yes/);
     expect(prompt).toMatch(/a list made from\n\s+them alone is incomplete/);
     expect(prompt).toContain('hall "Hall A"');
   });
