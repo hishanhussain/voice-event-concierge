@@ -26,7 +26,7 @@
 - [x] M11 Kiosk mode
 - [x] M12 Eval set
 - [x] M13 Eval script
-- [ ] M14 Fix, compare and measure latency
+- [x] M14 Fix, compare and measure latency
 - [x] M15 Harden and ship
 - [ ] M16 README, video and portfolio
 
